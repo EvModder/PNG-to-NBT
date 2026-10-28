@@ -89,7 +89,7 @@ import { getPlacementWarnings } from "@/lib/placementWarnings";
 import { getCommonSupportChoices } from "@/lib/blockSupport";
 import { getDarkTheme, observeTheme, toggleTheme } from "@/lib/theme";
 import { scalePixelArt } from "@/lib/pixelArtScaling";
-import { convertToCrubTechLayerSplitNbtEntries, convertToNbtEntries, getCrubTechLayerSplitSectionCount } from "@/lib/nbtExport";
+import { convertToCrubTechLayerSplitNbtEntries, convertToNbtEntries, getCrubTechLayerSplitSectionCount, getExportHeight } from "@/lib/nbtExport";
 import {
   convertImageToColorGridSet,
   convertImageToColorGridSetAsync,
@@ -2812,32 +2812,11 @@ const Index = () => {
       const suffix = getBuildModeDownloadSuffix(effectiveBuildMode, effectiveSuppressStepDirection, crubTechControlsActive2LayerSettings, suppressCenterOut);
       const exportTileAnalyses = selectedTileIndices.length > 0 ? selectedTileAnalyses : tileAnalyses;
       const exportEntries: { name: string; data: Uint8Array }[] = [];
-      const westEastSlope = westEastSlopeEnabled && westEastSlopeRise !== 0 && !isSuppressBuildMode(effectiveBuildMode)
-        ? { run: westEastSlopeRun, rise: westEastSlopeRise }
-        : undefined;
 
       const convertTileToNbtEntries = layerSplit ? convertToCrubTechLayerSplitNbtEntries : convertToNbtEntries;
       for (const tile of exportTileAnalyses) {
         if (!tile.supportShape) throw new Error(messages.parsing.conversionFailed);
-        const tileEntries = await convertTileToNbtEntries(tile.supportShape, {
-          ...buildSelections,
-          blockUnavailableMessage: messages.parsing.blockUnavailableInVersion,
-          fillerAssignments: uiFillerAssignments,
-          applySupportFloorYs: effectiveApplySupportFloorYs,
-          collapseDuplicatePaletteStates: collapseDuplicateNbtPaletteStates,
-          forceXZ128: effectiveForceXZ128,
-          forceZ129: effectiveForceZ129,
-          baseName,
-          buildMode: effectiveBuildMode,
-          suppressStepDirection: activeSuppressDirection,
-          suppressCenterOut,
-          westEastSlope,
-          keepSuppressExtras,
-          suppress2LayerLatePairY: effectiveSuppress2LayerLatePairY,
-          crubTech: crubTechControlsActive2LayerSettings,
-          markSuppressLoadSpotsInSchematic,
-          suppressLoadSpotMarkerBlock,
-        });
+        const tileEntries = await convertTileToNbtEntries(tile.supportShape, exportOptions);
         const exportTile = hasMultipleTiles ? tile.tile : null;
         if (tileEntries.length === 1) {
           exportEntries.push({
@@ -3099,6 +3078,39 @@ const Index = () => {
   const showLatePairsGapControl =
     effectiveBuildMode === BuildMode.Suppress2LayerLatePairs &&
     twoLayerRequiresLateShading;
+  const exportOptions = {
+    ...buildSelections,
+    blockUnavailableMessage: messages.parsing.blockUnavailableInVersion,
+    fillerAssignments: uiFillerAssignments,
+    applySupportFloorYs: effectiveApplySupportFloorYs,
+    collapseDuplicatePaletteStates: collapseDuplicateNbtPaletteStates,
+    forceXZ128: effectiveForceXZ128,
+    forceZ129: effectiveForceZ129,
+    baseName: imageName.replace(/\.[^/.]+$/, ""),
+    buildMode: effectiveBuildMode,
+    suppressStepDirection: activeSuppressDirection,
+    suppressCenterOut,
+    westEastSlope: westEastSlopeEnabled && westEastSlopeRise !== 0 && !isSuppressBuildMode(effectiveBuildMode)
+      ? { run: westEastSlopeRun, rise: westEastSlopeRise } : undefined,
+    keepSuppressExtras,
+    suppress2LayerLatePairY: effectiveSuppress2LayerLatePairY,
+    crubTech: crubTechControlsActive2LayerSettings,
+    markSuppressLoadSpotsInSchematic,
+    suppressLoadSpotMarkerBlock,
+  };
+  // Suppression encodes phased workflows; its file height is not a static build height.
+  // Flat shading already says a build is level.
+  const heightShape = isSuppressBuildMode(effectiveBuildMode) || effectiveBuildMode === BuildMode.Flat ? null
+    : hasCurrentMaterialAnalysis && activeOutputTileAnalyses.length === 1 ? activeOutputTileAnalyses[0].supportShape : null;
+  const stepShape = isStepRangeMode && activeOutputTileAnalyses.length === 1 ? activeOutputTileAnalyses[0].supportShape : null;
+  const suppressStepCount = stepShape?.suppressStepLayout?.buildMode === effectiveBuildMode
+    ? stepShape.parts.reduce((count, part) => count + Number(part.suppressStepIndex !== undefined), 0) : null;
+  const schematicHeight = useMemo(() => heightShape ? getExportHeight(heightShape, exportOptions) : null,
+    [heightShape, currentMaterialInputSignature,
+      effectiveBuildMode, activeSuppressDirection, suppressCenterOut, crubTechControlsActive2LayerSettings,
+      markSuppressLoadSpotsInSchematic, suppressLoadSpotMarkerBlock, keepSuppressExtras, effectiveSuppress2LayerLatePairY,
+      exportOptions.westEastSlope?.run, exportOptions.westEastSlope?.rise]);
+
   const toolbarBuildSettingsProps = displayImageData && imageValid ? {
     lockFlatBuildMode: lockFlatBuildMode || (
       !!imageData &&
@@ -3337,20 +3349,10 @@ const Index = () => {
     ],
   );
   const showTileSelection = hasMultipleTiles && !!displayImageData && imageValid;
-  const generateButtonLabel = useMemo(
-    () => {
-      if (hasMultipleTiles) {
-        return effectiveSelectedTileCount === 1
-          ? messages.upload.convertButton(false, false)
-          : messages.upload.convertButtonZipCount(effectiveSelectedTileCount);
-      }
-      return messages.upload.convertButton(
-        false,
-        !hasMultipleTiles &&
-          (buildMode === BuildMode.SuppressSplitRow || buildMode === BuildMode.SuppressSplitChecker),
-      );
-    },
-    [hasMultipleTiles, effectiveSelectedTileCount, buildMode],
+  const generateButtonLabel = messages.upload.convertButton(
+    false,
+    hasMultipleTiles ? effectiveSelectedTileCount !== 1
+      : buildMode === BuildMode.SuppressSplitRow || buildMode === BuildMode.SuppressSplitChecker,
   );
   const layerSplitNbtCount = useMemo(
     () => activeOutputTileAnalyses.reduce(
@@ -3623,6 +3625,8 @@ const Index = () => {
       numUniqueColorShadesForPart: selectedTileMaterialNeedStats?.numUniqueColorShadesForPart ?? (selectionImageStats?.paletteUsageInfo.uniqueShadeCount ?? 0),
       materialBreakdown,
       materialsPending: !hasCurrentMaterialAnalysis,
+      schematicHeight,
+      suppressStepCount,
     },
     holdResolvedMaterialUi,
   );

@@ -2,6 +2,7 @@
  * Public API:
  * - convertToNbt()
  * - convertToNbtEntries()
+ * - getExportHeight()
  * - getCrubTechLayerSplitSectionCount()
  * - convertToCrubTechLayerSplitNbtEntries()
  *
@@ -364,17 +365,20 @@ function materializeShapeParts(shape: GeneratedShape, options: ExportOptions): P
   return parts;
 }
 
-function applyWestEastSlope(blocks: PaletteSourceBlock[], options: ExportOptions): void {
-  if (!options.westEastSlope || isSuppressBuildMode(options.buildMode)) return;
+// The Y offset of each X column, or null without a slope.
+function getWestEastSlope(options: ExportOptions): ((x: number) => number) | null {
+  if (!options.westEastSlope || isSuppressBuildMode(options.buildMode)) return null;
   const rise = Number.isFinite(options.westEastSlope.rise) ? Math.trunc(options.westEastSlope.rise) : 0;
-  if (rise === 0) return;
+  if (rise === 0) return null;
   const rawRun = Number.isFinite(options.westEastSlope.run) ? Math.trunc(options.westEastSlope.run) : 1;
   const run = Math.max(1, Math.min(MAP_SIZE - 1, rawRun));
-  for (const block of blocks) {
-    if (block.x < 0 || block.x >= MAP_SIZE) continue;
-    // Positive rise follows increasing X, which is west-to-east in the map preview/export grid.
-    block.y += Math.floor(block.x / run) * rise;
-  }
+  // Positive rise follows increasing X, which is west-to-east in the map preview/export grid.
+  return x => x < 0 || x >= MAP_SIZE ? 0 : Math.floor(x / run) * rise;
+}
+
+function applyWestEastSlope(blocks: PaletteSourceBlock[], options: ExportOptions): void {
+  const slope = getWestEastSlope(options);
+  if (slope) for (const block of blocks) block.y += slope(block.x);
 }
 
 function normalizeAndMeasure<T extends { x: number; y: number; z: number }>(
@@ -565,6 +569,17 @@ async function buildSplitEntries(
   ];
 }
 
+function getLoadSpotMarkers(shape: GeneratedShape, options: ExportOptions) {
+  return buildSuppressLoadSpotMarkers(shape, options.buildMode, options.suppressStepDirection, {
+    markSuppressLoadSpotsInSchematic: options.markSuppressLoadSpotsInSchematic,
+    suppressLoadSpotMarkerBlock: options.suppressLoadSpotMarkerBlock,
+    crubTech: options.crubTech,
+    suppressCenterOut: options.suppressCenterOut,
+    keepSuppressExtras: options.keepSuppressExtras,
+    suppress2LayerLatePairY: options.suppress2LayerLatePairY,
+  });
+}
+
 function assembleCombinedExportBlocks(
   shape: GeneratedShape,
   parts: PaletteSourceBlock[][],
@@ -572,21 +587,7 @@ function assembleCombinedExportBlocks(
 ): PaletteSourceBlock[] {
   const blocks = parts.flat();
   appendCrubTechPlatformBlocks(blocks, shape, options);
-  for (const marker of buildSuppressLoadSpotMarkers(
-    shape,
-    options.buildMode,
-    options.suppressStepDirection,
-    {
-      markSuppressLoadSpotsInSchematic: options.markSuppressLoadSpotsInSchematic,
-      suppressLoadSpotMarkerBlock: options.suppressLoadSpotMarkerBlock,
-      crubTech: options.crubTech,
-      suppressCenterOut: options.suppressCenterOut,
-      keepSuppressExtras: options.keepSuppressExtras,
-      suppress2LayerLatePairY: options.suppress2LayerLatePairY,
-    },
-  )) {
-    blocks.push(marker);
-  }
+  for (const marker of getLoadSpotMarkers(shape, options)) blocks.push(marker);
   return blocks;
 }
 
@@ -612,6 +613,58 @@ export async function convertToNbtEntries(
   for (const partBlocks of parts) applyWestEastSlope(partBlocks, options);
   if (shape.splitExportNames) return buildSplitEntries(parts, options, shape.splitExportNames);
   return [await buildSingleEntry(shape, parts, options)];
+}
+
+// Tallest exported NBT, including supports, environmental blocks, platforms and markers.
+// Callers:
+// - src/Index.tsx
+export function getExportHeight(shape: GeneratedShape, options: ExportOptions): number {
+  // Phase files, clearance markers and CrubTech platforms are measured from the blocks themselves.
+  if (shape.splitExportNames || options.keepSuppressExtras || (options.crubTech && isCrubTechBuildMode(options.buildMode))) {
+    const parts = materializeShapeParts(shape, options);
+    for (const blocks of parts) applyWestEastSlope(blocks, options);
+    const files = shape.splitExportNames ? parts.slice(0, 2) : [assembleCombinedExportBlocks(shape, parts, options)];
+    let height = 1;
+    for (const blocks of files) {
+      let min = Infinity, max = -Infinity;
+      for (const block of blocks) {
+        min = Math.min(min, block.y);
+        max = Math.max(max, block.y);
+      }
+      height = Math.max(height, max - min + 1);
+    }
+    return height;
+  }
+  // Same blocks as materializePart(), without building them: a large joined map has millions.
+  const slope = getWestEastSlope(options);
+  const fillerAssignments = buildFillerAssignmentMap(options.fillerAssignments);
+  let min = Infinity, max = -Infinity;
+  for (const part of shape.parts) {
+    for (const [coord, cell] of part.cells) {
+      if (!isShapeColorCell(cell) || !resolveShapeColorBlockName(cell, options, fillerAssignments)) continue;
+      const [x, baseY] = parseShapeCoordKey(coord);
+      const y = baseY + (slope?.(x) ?? 0);
+      if (y < min) min = y;
+      if (y > max) max = y;
+    }
+    if (options.fillerAssignments.length === 0) continue;
+    const supportFloorYs = options.applySupportFloorYs ? part.supportFloorYs : NO_SUPPORT_FLOORS;
+    for (const [coord, cell] of part.cells) {
+      if (!isShapeFillerCell(cell)) continue;
+      const [x, baseY, z] = parseShapeCoordKey(coord);
+      const y = baseY + (slope?.(x) ?? 0);
+      // Resolving a filler is the costly step, and only one outside the range can extend it.
+      if ((y >= min && y <= max) || !isWithinShapeBounds({ x, y: baseY, z }, part.bounds, supportFloorYs)
+        || !resolveShapeFiller(part, coord, cell, options, fillerAssignments)?.blockName) continue;
+      if (y < min) min = y;
+      if (y > max) max = y;
+    }
+  }
+  for (const marker of getLoadSpotMarkers(shape, options)) {
+    if (marker.y < min) min = marker.y;
+    if (marker.y > max) max = marker.y;
+  }
+  return max < min ? 1 : max - min + 1;
 }
 
 // Predicts how many section .nbt files convertToCrubTechLayerSplitNbtEntries() emits for one tile.

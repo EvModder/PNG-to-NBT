@@ -305,7 +305,6 @@ export const esCatalog = {
     convertButtonConverting: "Convirtiendo...",
     convertButtonNbt: "Generar .nbt",
     convertButtonZip: "Generar .zip",
-    convertButtonZipCount: "Generar .zip ({count} ids)",
     convertButtonLayerSplit: "División por capas ({count})",
     convertButtonLayerSplitZip: "División por capas .zip ({count})",
     convertButtonLayerSplitTitle: "Descarga esquemas separados para cada capa de construcción.",
@@ -429,9 +428,13 @@ export const esCatalog = {
       oneWay: "2 capas {directionLabel} retira una fila por paso\nRequiere el doble de pasos que E/O",
       centerOut: "2 capas {directionLabel} retira una fila por lado\nRequiere el doble de pasos que E/O",
     },
+    tileCount: {
+      one: "{count} mapa",
+      other: "{count} mapas",
+    } as PluralForms,
     uniqueColorCount: {
-      one: "{count} color único",
-      other: "{count} colores únicos",
+      one: "{count} color",
+      other: "{count} colores",
     } as PluralForms,
     materialCount: {
       one: "{count} material",
@@ -439,6 +442,11 @@ export const esCatalog = {
     } as PluralForms,
     materialCountPending: "Aún se están contando los soportes y rellenos",
     materialBreakdown: { colorBlocks: "Bloques de color ({count}):\n{blocks}", supports: "Soportes ({count}):\n{blocks}", fillers: "Rellenos ({count}):\n{blocks}" },
+    schematicHeight: "{height} de alto",
+    suppressStepCount: {
+      one: "{count} paso",
+      other: "{count} pasos",
+    } as PluralForms,
     stepRangeButton: "Rango de pasos",
     columnRangeButton: "Rango de columnas",
     rowRangeButton: "Rango de filas",

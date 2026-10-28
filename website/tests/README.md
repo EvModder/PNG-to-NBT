@@ -106,3 +106,11 @@ bun run test:geometry-browser
 
 Checks pool scheduling/failure recovery and compares reused-worker geometry with
 fresh calculations in Chromium and WebKit.
+
+Schematic height checks:
+```bash
+bun tests/exportHeight.mts
+```
+
+Compares the reported height with exported NBT dimensions, including split
+exports, slopes, water, load markers and CrubTech platforms.

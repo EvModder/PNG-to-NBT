@@ -94,6 +94,8 @@ type PanelImagePreviewProps = {
   materialBreakdown: Record<"colorBlocks" | "supports" | "fillers", string[]>;
   // The supports and fillers are not counted yet.
   materialsPending: boolean;
+  schematicHeight: number | null;
+  suppressStepCount: number | null;
   showRangeControls: boolean;
   showTileSelection: boolean;
   tileRows: number;
@@ -361,6 +363,8 @@ export function PanelImagePreview({
   numUniqueColorShadesForPart,
   materialBreakdown,
   materialsPending,
+  schematicHeight,
+  suppressStepCount,
   showRangeControls,
   showTileSelection,
   tileRows,
@@ -685,6 +689,14 @@ export function PanelImagePreview({
                 title={materialsPending ? messages.preview.materialCountPending : messages.preview.materialBreakdown(materialBreakdown)}>
                 {messages.preview.materialCount(materialCount, materialsPending)}
               </strong>
+            )}{" "}
+            {(selectedTileIndices.size || tileRows * tileCols) > 1 && (
+              <strong className={PREVIEW_STAT_CLASS}>{messages.preview.tileCount(selectedTileIndices.size || tileRows * tileCols)}</strong>
+            )}{" "}
+            {schematicHeight != null ? (
+              <strong className="text-foreground whitespace-nowrap">{messages.preview.schematicHeight(schematicHeight)}</strong>
+            ) : suppressStepCount != null && (
+              <strong className="text-foreground whitespace-nowrap">{messages.preview.suppressStepCount(suppressStepCount)}</strong>
             )}
           </div>
           {showRangeControls && (

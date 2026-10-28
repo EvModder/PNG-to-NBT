@@ -312,7 +312,6 @@ export const enCatalog = {
     convertButtonConverting: "Converting...",
     convertButtonNbt: "Generate .nbt",
     convertButtonZip: "Generate .zip",
-    convertButtonZipCount: "Generate .zip ({count} ids)",
     convertButtonLayerSplit: "Layer-split ({count})",
     convertButtonLayerSplitZip: "Layer-split .zip ({count})",
     convertButtonLayerSplitTitle: "Download separate schematics for each build layer.",
@@ -436,9 +435,13 @@ export const enCatalog = {
       oneWay: "2-Layer {directionLabel} clears one row per step\nThis requires twice as many steps as E/W",
       centerOut: "2-Layer {directionLabel} clears one row per side\nThis requires twice as many steps as E/W",
     },
+    tileCount: {
+      one: "{count} tile",
+      other: "{count} tiles",
+    } as PluralForms,
     uniqueColorCount: {
-      one: "{count} unique color",
-      other: "{count} unique colors",
+      one: "{count} color",
+      other: "{count} colors",
     } as PluralForms,
     materialCount: {
       one: "{count} material",
@@ -446,6 +449,11 @@ export const enCatalog = {
     } as PluralForms,
     materialCountPending: "Supports and fillers are still being counted",
     materialBreakdown: { colorBlocks: "Color blocks ({count}):\n{blocks}", supports: "Supports ({count}):\n{blocks}", fillers: "Fillers ({count}):\n{blocks}" },
+    schematicHeight: "{height} tall",
+    suppressStepCount: {
+      one: "{count} step",
+      other: "{count} steps",
+    } as PluralForms,
     stepRangeButton: "Step range",
     columnRangeButton: "Column range",
     rowRangeButton: "Row range",

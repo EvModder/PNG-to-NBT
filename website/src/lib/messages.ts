@@ -486,9 +486,6 @@ export const messages = {
       if (isConverting) return catalog.upload.convertButtonConverting;
       return isZip ? catalog.upload.convertButtonZip : catalog.upload.convertButtonNbt;
     },
-    convertButtonZipCount(count: number): string {
-      return formatTemplate(catalog.upload.convertButtonZipCount, { count });
-    },
     convertButtonLayerSplit(count: number): string {
       return formatTemplate(catalog.upload.convertButtonLayerSplit, { count });
     },
@@ -602,6 +599,9 @@ export const messages = {
         directionLabel: centerOut ? "N↔S" : getStepDirectionLabel(direction, false),
       });
     },
+    tileCount(count: number): string {
+      return formatPlural(catalog.preview.tileCount, count);
+    },
     uniqueColorCount(count: number): string {
       return formatPlural(catalog.preview.uniqueColorCount, count);
     },
@@ -614,6 +614,12 @@ export const messages = {
     materialBreakdown(materials: Record<"colorBlocks" | "supports" | "fillers", string[]>): string {
       return (["colorBlocks", "supports", "fillers"] as const).filter(kind => materials[kind].length > 0)
         .map(kind => formatTemplate(catalog.preview.materialBreakdown[kind], { count: materials[kind].length, blocks: materials[kind].join(", ") })).join("\n\n");
+    },
+    schematicHeight(height: number): string {
+      return formatTemplate(catalog.preview.schematicHeight, { height });
+    },
+    suppressStepCount(count: number): string {
+      return formatPlural(catalog.preview.suppressStepCount, count);
     },
     rangeButtonLabel(isStepRangeMode: boolean, isRowRangeMode: boolean): string {
       return isStepRangeMode ? catalog.preview.stepRangeButton : isRowRangeMode ? catalog.preview.rowRangeButton : catalog.preview.columnRangeButton;
