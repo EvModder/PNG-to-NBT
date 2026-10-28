@@ -33,6 +33,7 @@
  * - src/lib/suppressLoadMarkers.ts
  * - src/lib/suppressSteps.ts
  * - src/lib/tileGeometry.ts
+ * - src/lib/tileGeometryJoined.ts
  * - src/lib/tileGeometryWorkerClient.ts
  * - src/lib/tileGeometryWorkerTypes.ts
  * - src/types/shape.ts
@@ -60,6 +61,7 @@
 // - src/lib/suppressLoadMarkers.ts
 // - src/lib/suppressSteps.ts
 // - src/lib/tileGeometry.ts
+// - src/lib/tileGeometryJoined.ts
 // - src/lib/tileGeometryWorkerClient.ts
 // - src/lib/tileGeometryWorkerTypes.ts
 // - src/types/shape.ts

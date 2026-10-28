@@ -6,6 +6,7 @@
  * - StaircaseInternalBuildMode
  * - TransparentPlacementBuildMode
  * - buildStaircaseBlocks()
+ * - getStaircaseLandLevel()
  * - planWorldMinY()
  * - buildTransparentStaircaseBlocks()
  * - buildInclineBlocks()
@@ -20,6 +21,7 @@
  *
  * Callers:
  * - src/lib/shapeGeneration.ts
+ * - src/lib/tileGeometryJoined.ts
  */
 import { Shade, type ColorGrid } from "@/types/color";
 import { BuildMode, FillerRole } from "@/types/conversion";
@@ -173,6 +175,23 @@ export function buildStaircaseBlocks(
     blocks.push({ x, y, z, ref });
   });
   return blocks;
+}
+
+// Whether all land sits at one height, as a flat build needs, and whether nothing reaches below it.
+// Found from the image, without building the shape.
+// Callers:
+// - src/lib/tileGeometryJoined.ts
+export function getStaircaseLandLevel(colorGrid: ColorGrid, topAlignedWater: boolean): { level: boolean; lowest: boolean } {
+  let landY: number | undefined;
+  let minY = Infinity;
+  let level = true;
+  walkStaircase(colorGrid, false, topAlignedWater, (_x, y, _z, ref) => {
+    minY = Math.min(minY, y);
+    if (ref.kind !== "color" || isWaterColor(ref.color)) return;
+    landY ??= y;
+    level &&= y === landY;
+  });
+  return { level, lowest: landY === minY };
 }
 
 // At the world's lowest Y, a block with nothing to its north renders flat.

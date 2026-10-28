@@ -18,6 +18,7 @@
  * - src/lib/shapeAnalysisCache.ts
  * - src/lib/suppressLoadMarkers.ts
  * - src/lib/tileGeometry.ts
+ * - src/lib/tileGeometryJoined.ts
  */
 import { TRANSPARENCY_BASE_INDEX, WATER_BASE_INDEX } from "../data/mapColors";
 import { isFragileBlock } from "@/data/blockFragility";
@@ -492,6 +493,7 @@ function analyzeRetainedMaterialNeeds(
 // Callers:
 // - src/lib/shapeAnalysisCache.ts
 // - src/lib/tileGeometry.ts
+// - src/lib/tileGeometryJoined.ts
 export function analyzeFillerNeeds(shape: GeneratedShape): FillerNeedStats {
   // Listed in the order the roles are first met.
   const counts: Partial<Record<FillerRole, number>> = {};
@@ -554,6 +556,7 @@ export function collectFillerRolePixels(
 // Callers:
 // - src/lib/shapeAnalysisCache.ts
 // - src/lib/tileGeometry.ts
+// - src/lib/tileGeometryJoined.ts
 export function nooblineIsSingleY(shape: GeneratedShape): boolean {
   let northY: number | undefined;
   for (const part of shape.parts) {

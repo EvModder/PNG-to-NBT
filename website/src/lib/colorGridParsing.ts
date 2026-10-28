@@ -14,6 +14,7 @@
  * - src/Index.tsx
  * - src/components/PanelImagePreview.tsx
  * - src/lib/previewImageEdits.ts
+ * - src/lib/tileGeometryJoined.ts
  */
 import type { InvalidDimensionsMode } from "@/data/defaultSettings";
 import { messages, PaletteNoticeKind, type PaletteNotice } from "@/lib/messages";
@@ -40,6 +41,7 @@ type ImagePreprocessResult = {
 // Callers:
 // - src/Index.tsx
 // - src/lib/previewImageEdits.ts
+// - src/lib/tileGeometryJoined.ts
 export interface ParsedColorGridTile {
   row: number;
   col: number;

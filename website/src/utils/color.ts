@@ -34,6 +34,8 @@
  * - src/lib/suppressClearance.ts
  * - src/lib/suppressLoadMarkers.ts
  * - src/lib/suppressSteps.ts
+ * - src/lib/tileGeometry.worker.ts
+ * - src/lib/tileGeometryJoined.ts
  * - src/lib/tileGeometryWorkerClient.ts
  * - src/lib/tileParsing.worker.ts
  * - src/lib/tileParsingWorkerClient.ts
@@ -63,6 +65,9 @@ import { Shade, type ColorGrid, type ColorRef, type ColorRgb, type ShadedColorRe
 // - src/lib/suppressClearance.ts
 // - src/lib/suppressLoadMarkers.ts
 // - src/lib/suppressSteps.ts
+// - src/lib/tileGeometry.worker.ts
+// - src/lib/tileGeometryJoined.ts
+// - src/lib/tileGeometryWorkerClient.ts
 // - src/lib/tileParsing.worker.ts
 // - src/lib/tileParsingWorkerClient.ts
 // - src/utils/colorGridKey.ts

@@ -5,10 +5,11 @@
  *
  * Callers:
  * - src/Index.tsx
+ * - src/lib/tileGeometryJoined.ts
  */
 import { buildModeUsesLayerGap, isSuppressStepsBuildMode } from "@/utils/conversion";
 import { BuildMode, SuppressStepDirection } from "@/types/conversion";
-import { isTransparentColor } from "@/utils/color";
+import { MAP_SIZE, isTransparentColor } from "@/utils/color";
 import { Shade } from "@/types/color";
 import { FlatModeBehavior } from "./colorGridAnalysis";
 import { createWorkerPool } from "@/utils/workerPool";
@@ -52,13 +53,13 @@ function createGeometryCache<T extends GeometryResult>() {
       entries.set(key, entry);
       return entry.value;
     },
-    set(key: string, value: T): void {
+    set(key: string, value: T, cellCopies: number): void {
       liveResults.set("baseShapeMap" in value ? value.baseShapeMap : value.shapeMap, { key, value });
       const shapes = "baseShapeMap" in value
         ? [...Object.values(value.baseShapeMap), value.baseNorthlineShape]
         : [...Object.values(value.shapeMap), value.northlineShape, value.supportShape];
       const parts = new Set(shapes.flatMap(shape => shape?.parts ?? []));
-      const size = [...parts].reduce((sum, part) => sum + part.cells.size + 1, 1);
+      const size = cellCopies * [...parts].reduce((sum, part) => sum + part.cells.size + 1, 1);
       if (size > MAX_CACHE_CELLS) return;
       const previous = entries.get(key);
       if (previous) { cells -= previous.size; entries.delete(key); }
@@ -76,6 +77,7 @@ function createGeometryCache<T extends GeometryResult>() {
 function getCachedGeometry<T extends GeometryResult>(
   cache: ReturnType<typeof createGeometryCache<T>>, inFlight: Map<string, GeometryJob<T>>, key: string,
   run: (signal: AbortSignal) => Promise<T>, onPending: () => void, signal?: AbortSignal, displayed?: object,
+  cellCopies = 1,
 ): Promise<T> {
   if (signal?.aborted) return Promise.reject(signal.reason);
   const cached = cache.get(key, displayed);
@@ -85,7 +87,7 @@ function getCachedGeometry<T extends GeometryResult>(
   if (!job) {
     const controller = new AbortController();
     const next: GeometryJob<T> = { controller, users: 0, promise: run(controller.signal).then(result => {
-      if (!controller.signal.aborted) cache.set(key, result);
+      if (!controller.signal.aborted) cache.set(key, result, cellCopies);
       return result;
     }).finally(() => {
       if (inFlight.get(key) === next) inFlight.delete(key);
@@ -149,7 +151,7 @@ function getTileBaseGeometryCacheKey(tileCacheKey: string, input: TileBaseGeomet
   ].join("|");
 }
 
-function getTileFinalGeometryCacheKey(tileCacheKey: string, input: TileFinalGeometryWorkerInput): string {
+function getTileFinalGeometryCacheKey(tileCacheKey: string, input: Omit<TileFinalGeometryWorkerInput, "colorGrid">): string {
   const twoLayer = buildModeUsesLayerGap(input.buildMode);
   const includesParty = input.collapseStaircaseModes || input.buildMode === BuildMode.StaircaseParty;
   const steps = isSuppressStepsBuildMode(input.buildMode);
@@ -217,14 +219,25 @@ export function getTileBaseGeometry(
 
 // Callers:
 // - src/Index.tsx
+// - src/lib/tileGeometryJoined.ts
 export function getTileFinalGeometry(
   tileCacheKey: string,
-  input: TileFinalGeometryWorkerInput,
+  input: TileFinalGeometryWorkerInput | (Omit<TileFinalGeometryWorkerInput, "colorGrid"> & {
+    buildJoinedGrid: () => TileFinalGeometryWorkerInput["colorGrid"];
+  }),
   onPending: () => void,
   signal?: AbortSignal,
   displayed?: TileFinalGeometryWorkerResult["shapeMap"],
 ): Promise<TileFinalGeometryWorkerResult> {
+  // Joined results also retain tile-local cell maps; charge both copies to the same cell budget.
+  // Oversized results still bypass storage, not in-flight reuse.
+  const cellCopies = "buildJoinedGrid" in input || input.colorGrid.length > MAP_SIZE || input.colorGrid[0].length > MAP_SIZE ? 2 : 1;
   const cacheKey = getTileFinalGeometryCacheKey(tileCacheKey, input);
-  return getCachedGeometry(finalGeometryCache, finalGeometryInflight, cacheKey,
-    signal => runWorkerRequest({ type: "final", input }, tileCacheKey, signal), onPending, signal, displayed);
+  return getCachedGeometry(finalGeometryCache, finalGeometryInflight, cacheKey, signal => {
+    if ("buildJoinedGrid" in input) {
+      const { buildJoinedGrid, ...options } = input;
+      return runWorkerRequest({ type: "final", input: { ...options, colorGrid: buildJoinedGrid() } }, tileCacheKey, signal);
+    }
+    return runWorkerRequest({ type: "final", input }, tileCacheKey, signal);
+  }, onPending, signal, displayed, cellCopies);
 }

@@ -89,6 +89,10 @@ type PanelImagePreviewProps = {
   lateFillerWarning: PreviewWarning | null;
   showNorthRowAlignmentInfo: boolean;
   canGenerate: boolean;
+  joinedExportSettings?: {
+    enabled: boolean; eligible: boolean; setEnabled: (enabled: boolean) => void;
+    height: number | null; hasTransparency: boolean;
+  };
   imageHasWater: boolean;
   usesIceForWater: boolean;
   clearImage: () => void;
@@ -362,6 +366,7 @@ export function PanelImagePreview({
   lateFillerWarning,
   showNorthRowAlignmentInfo,
   canGenerate,
+  joinedExportSettings,
   imageHasWater,
   usesIceForWater,
   clearImage,
@@ -432,6 +437,16 @@ export function PanelImagePreview({
     tile?.setAttribute("data-hovered", "");
     hoveredTileRef.current = tile;
   }
+
+  // A joined build's height limits, shown on the height itself in a warning frame.
+  // All supported releases have 256 build layers in the End and 384 in the Overworld.
+  const joinedHeight = joinedExportSettings?.enabled ? joinedExportSettings.height : null;
+  const heightNotes = joinedHeight === null ? [] : [
+    joinedHeight > 384 ? messages.buildMode.joinedTooTall : joinedHeight > 256 ? messages.buildMode.joinedEndLimit : "",
+    joinedHeight > 256 && joinedExportSettings!.hasTransparency ? messages.buildMode.joinedTerrain : "",
+  ].filter(Boolean);
+  const heightTone = joinedHeight !== null && (joinedHeight > 384 || joinedHeight > 256 && joinedExportSettings!.hasTransparency)
+    ? "text-destructive-text" : heightNotes.length ? "text-warning-text" : "text-foreground";
 
   // A block with several uses is listed under each, and counts once.
   const materialCount = new Set(Object.values(materialBreakdown).flat()).size;
@@ -715,7 +730,8 @@ export function PanelImagePreview({
               <strong className={PREVIEW_STAT_CLASS}>{messages.preview.tileCount(selectedTileIndices.size || tileRows * tileCols)}</strong>
             )}{" "}
             {schematicHeight != null ? (
-              <strong className="text-foreground whitespace-nowrap">{messages.preview.schematicHeight(schematicHeight)}</strong>
+              <strong className={`${heightTone} ${heightNotes.length ? `cursor-help rounded px-1 ${PREVIEW_WARNING_FRAME_CLASS} ` : ""}whitespace-nowrap`}
+                title={heightNotes.join("\n") || undefined}>{messages.preview.schematicHeight(schematicHeight)}</strong>
             ) : suppressStepCount != null && (
               <strong className="text-foreground whitespace-nowrap">{messages.preview.suppressStepCount(suppressStepCount)}</strong>
             )}
@@ -823,17 +839,21 @@ export function PanelImagePreview({
           )}
         </div>
       )}
-      {imageData && canGenerate && (
-        <div className="mt-2 flex justify-start gap-2">
-          <button
+      {imageData && (canGenerate || joinedExportSettings) && (
+        <div className="mt-2 flex flex-wrap items-center justify-start gap-x-1.5 gap-y-2">
+          {canGenerate && <button
             type="button"
             onClick={handleConvertAndDownload}
             disabled={converting || busy}
-            className="text-xs px-3 py-1.5 rounded bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+            className="inline-grid whitespace-nowrap text-xs px-3 py-1.5 rounded bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
           >
-            {converting ? messages.upload.convertButton(true, false) : generateButtonLabel}
-          </button>
-          {showLayerSplitButton && (
+            {/* Size to every translated label without exposing the sizing text to assistive tools. */}
+            {[messages.upload.convertButton(false, false), messages.upload.convertButton(false, true), messages.upload.convertButton(true, false)].map(label => (
+              <span key={label} aria-hidden="true" className="invisible [grid-area:1/1]">{label}</span>
+            ))}
+            <span className="[grid-area:1/1] text-start">{converting ? messages.upload.convertButton(true, false) : generateButtonLabel}</span>
+          </button>}
+          {canGenerate && showLayerSplitButton && (
             <button
               type="button"
               onClick={handleLayerSplitConvertAndDownload}
@@ -843,6 +863,16 @@ export function PanelImagePreview({
             >
               {layerSplitButtonLabel}
             </button>
+          )}
+          {joinedExportSettings && (
+            <div className="flex items-center gap-1.5">
+              {canGenerate && <span aria-hidden="true" className="vertical-separator" />}
+              <label className="text-xs font-semibold text-accent flex items-center gap-1 cursor-pointer" title={messages.buildMode.joinTilesTooltip}>
+                <span>{messages.buildMode.joinTilesLabel}</span>
+                <input type="checkbox" className="h-3.5 w-3.5" checked={joinedExportSettings.enabled}
+                  disabled={!joinedExportSettings.eligible} onChange={e => joinedExportSettings.setEnabled(e.target.checked)} />
+              </label>
+            </div>
           )}
         </div>
       )}

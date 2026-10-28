@@ -20,6 +20,7 @@
  * - src/lib/shapeGeneration.ts
  * - src/lib/suppressClearance.ts
  * - src/lib/suppressLoadMarkers.ts
+ * - src/lib/tileGeometryJoined.ts
  */
 import { FRAGILE_SUPPORT_RULES, isFragileBlock } from "@/data/blockFragility";
 import { MINECRAFT_VERSIONS } from "@/data/minecraftVersions";
@@ -140,6 +141,7 @@ const SHAPE_COORD_Y_SIZE = 131072;
 // - src/lib/shapeBlocksSuppress.ts
 // - src/lib/shapeGeneration.ts
 // - src/lib/suppressClearance.ts
+// - src/lib/tileGeometryJoined.ts
 export function toShapeCoordKey(x: number, y: number, z: number): ShapeCoordKey {
   return ((x + 1) * SHAPE_COORD_Y_SIZE + (y + SHAPE_COORD_Y_OFFSET)) * SHAPE_COORD_Z_SIZE + (z + SHAPE_COORD_Z_OFFSET);
 }
@@ -152,6 +154,7 @@ export function toShapeCoordKey(x: number, y: number, z: number): ShapeCoordKey 
 // - src/lib/shapeBlocksSuppress.ts
 // - src/lib/shapeGeneration.ts
 // - src/lib/suppressLoadMarkers.ts
+// - src/lib/tileGeometryJoined.ts
 export function parseShapeCoordKey(key: ShapeCoordKey): [number, number, number] {
   const z = (key % SHAPE_COORD_Z_SIZE) - SHAPE_COORD_Z_OFFSET;
   const yBlock = Math.floor(key / SHAPE_COORD_Z_SIZE);

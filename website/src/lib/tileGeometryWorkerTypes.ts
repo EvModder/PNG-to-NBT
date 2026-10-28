@@ -13,6 +13,7 @@
  * - src/lib/generationPolicy.ts
  * - src/lib/tileGeometry.ts
  * - src/lib/tileGeometry.worker.ts
+ * - src/lib/tileGeometryJoined.ts
  * - src/lib/tileGeometryWorkerClient.ts
  */
 import type { ColorGrid, Shade } from "@/types/color";
@@ -62,6 +63,7 @@ export type TileBaseGeometryWorkerResult = {
 
 // Callers:
 // - src/lib/tileGeometry.ts
+// - src/lib/tileGeometryJoined.ts
 // - src/lib/tileGeometryWorkerClient.ts
 export type TileFinalGeometryWorkerInput = {
   environmentalPalette?: ReturnType<typeof getEnvironmentalSettings>["palette"];
@@ -97,6 +99,7 @@ export type TileFinalGeometryWorkerInput = {
 
 // Callers:
 // - src/lib/tileGeometry.ts
+// - src/lib/tileGeometryJoined.ts
 // - src/lib/tileGeometryWorkerClient.ts
 export type TileFinalGeometryWorkerResult = {
   shapeMap: Partial<Record<BuildMode, GeneratedShape>>;

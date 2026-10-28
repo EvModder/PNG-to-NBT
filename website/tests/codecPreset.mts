@@ -38,7 +38,7 @@ const standard: FullPreset = {
   suppressStepDirection: SuppressStepDirection.EastToWest, vsFillerLoadSpotDirection: SuppressStepDirection.NorthToSouth,
   minecraftVersion: "26.2", suppress2LayerLatePairsGap: 1, layerGap: 5,
   lightWaterDrop: 0, flatWaterDrop: 2, darkWaterDrop: 4, westEastSlopeRun: 1, westEastSlopeRise: 0,
-  partyMinHeight: false,
+  partyMinHeight: false, joinTiles: false,
 };
 
 let roundTrips = 0;
@@ -316,8 +316,10 @@ const publishedFallbackBytes = Buffer.from("03a7260001096578616d706c653a61" + "0
 const publishedFallback = { ...empty, blockPreset: { name: "", selectedBlocks: { ...empty.blockPreset.selectedBlocks, 0: "example:a" },
   blockFallbacks: { 0: ["example:b"] } } };
 assert.deepEqual(await decodeFullPreset(raw(publishedFallbackBytes)), publishedFallback);
-await roundTrip({ ...empty, partyMinHeight: true });
-await roundTrip({ ...withFallbacks, partyMinHeight: true });
+for (const [partyMinHeight, joinTiles] of [[true, false], [false, true], [true, true]]) {
+  await roundTrip({ ...empty, partyMinHeight, joinTiles });
+  await roundTrip({ ...withFallbacks, partyMinHeight, joinTiles });
+}
 
 // TEMP: published text URLs remain readable, but never restore their retired
 // import-policy setting or supply values for settings the old format omitted.

@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { gunzipSync } from "node:zlib";
 import { generateShapeMap } from "@/lib/shapeGeneration";
 import { convertToNbtEntries, getExportHeight } from "@/lib/nbtExport";
+import { mergeWaterStats, resolveTileWaterSetting } from "@/lib/generationPolicy";
+import { getColorRefKey } from "@/lib/colorRefs";
 import { parseShapeCoordKey, toShapeCoordKey } from "@/lib/shapeModel";
 import { BuildMode, FillerRole, SuppressStepDirection } from "@/types/conversion";
 import { Shade, type ColorGrid } from "@/types/color";
@@ -94,4 +96,12 @@ assert.deepEqual([5, 9, 13].map(offset => nbt.readInt32BE(size + offset)), [256,
 for (const x of [0, 127, 128, 4095]) for (const y of [-4096, 0, 4096, 64000]) for (const z of [-1, 127, 128, 4095]) {
   assert.deepEqual(parseShapeCoordKey(toShapeCoordKey(x, y, z)), [x, y, z]);
 }
+// Tiles built as one share one water policy: a deep shade in any of them, over land that is flat in all of them.
+const waterStats = (shade: Shade, hasOnlyFlatLand = true) => ({
+  usedShadesByColorKey: new Map([[getColorRefKey({ id: 12, isCustom: false }), new Set([shade])]]), hasOnlyFlatLand,
+});
+const mergedWater = (...tiles: ReturnType<typeof waterStats>[]) =>
+  resolveTileWaterSetting(mergeWaterStats(tiles), BuildMode.StaircaseClassic, false, false, false, [3, 2, 1]);
+assert.deepEqual(mergedWater(waterStats(Shade.Light), waterStats(Shade.Dark)), { kind: "top-aligned" });
+assert.equal(mergedWater(waterStats(Shade.Light), waterStats(Shade.Dark, false)), undefined);
 console.log("Joined staircase, compact Party, export dimensions and coordinate checks passed.");

@@ -53,6 +53,7 @@ export const STORAGE_KEYS = {
   sortDir: "mapart_sort_dir",
   showStacks: "mapart_show_stacks",
   maxPerSplit: "mapart_max_per_split",
+  joinTiles: "mapart_join_tiles",
   columnOrder: "mapart_column_order",
   showTransparentRow: "mapart_secret_show_transparent_row",
   showExcludedBlocks: "mapart_secret_show_excluded_blocks",

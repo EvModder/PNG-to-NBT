@@ -23,6 +23,7 @@
  * - src/lib/shapeModel.ts
  * - src/lib/suppressClearance.ts
  * - src/lib/suppressLoadMarkers.ts
+ * - src/lib/tileGeometryJoined.ts
  * - src/lib/tileGeometryWorkerTypes.ts
  */
 import type { ColorRef } from "./color";
@@ -50,6 +51,7 @@ export enum ShapePartType {
 // - src/lib/shapeGeneration.ts
 // - src/lib/suppressClearance.ts
 // - src/lib/suppressLoadMarkers.ts
+// - src/lib/tileGeometryJoined.ts
 // - src/lib/tileGeometryWorkerTypes.ts
 export interface GeneratedShape {
   parts: ShapePart[];
@@ -104,6 +106,7 @@ export type ShapeCoordKey = number;
 // - src/lib/shapeGeneration.ts
 // - src/lib/shapeModel.ts
 // - src/lib/suppressLoadMarkers.ts
+// - src/lib/tileGeometryJoined.ts
 export interface ShapePart {
   // Original phase index, unaffected by skipped empty steps or a water-preview part.
   suppressStepIndex?: number;

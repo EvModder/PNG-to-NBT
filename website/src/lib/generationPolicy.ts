@@ -7,6 +7,7 @@
  * - CRUBTECH_WATER_DROPS
  * - normalizeUsedWaterDrops()
  * - getUsedWaterShades()
+ * - mergeWaterStats()
  * - resolveTileWaterSetting()
  * - getFlatBuildAtWorldMinYEligible()
  * - getBuildAtWorldMinYEligibleForBuildMode()
@@ -37,6 +38,8 @@ import type { TileBaseGeometryWorkerResult, TileWaterSetting } from "./tileGeome
 
 type TileBaseAnalysis = TileBaseGeometryWorkerResult & {
   flatModeBehavior: FlatModeBehavior;
+  // Set where a combined build decides this for its tiles; null if it neither gains nor loses.
+  worldMinY?: GeneratedShape["worldMinY"] | null;
 };
 const EMPTY_USED_WATER_SHADES: ReadonlySet<Shade> = new Set();
 
@@ -148,14 +151,28 @@ export function normalizeUsedWaterDrops(
   return next;
 }
 
+const WATER_COLOR_KEY = getColorRefKey({ id: WATER_BASE_INDEX, isCustom: false });
+
 export function getUsedWaterShades(
   usedShadesByColorKey: ReadonlyMap<ColorRefKey, ReadonlySet<Shade>>,
 ): ReadonlySet<Shade> {
-  return usedShadesByColorKey.get(getColorRefKey({ id: WATER_BASE_INDEX, isCustom: false })) ?? EMPTY_USED_WATER_SHADES;
+  return usedShadesByColorKey.get(WATER_COLOR_KEY) ?? EMPTY_USED_WATER_SHADES;
+}
+
+type WaterStats = Pick<ReturnType<typeof deriveImageStats>, "usedShadesByColorKey" | "hasOnlyFlatLand">;
+
+// Tiles built as one share one water policy: every water shade among them, over land that is flat only if all of it is.
+// Callers:
+// - src/Index.tsx
+export function mergeWaterStats(tiles: readonly WaterStats[]): WaterStats {
+  return {
+    usedShadesByColorKey: new Map([[WATER_COLOR_KEY, new Set(tiles.flatMap(tile => [...getUsedWaterShades(tile.usedShadesByColorKey)]))]]),
+    hasOnlyFlatLand: tiles.every(tile => tile.hasOnlyFlatLand),
+  };
 }
 
 export function resolveTileWaterSetting(
-  stats: ReturnType<typeof deriveImageStats>,
+  stats: WaterStats,
   mode: BuildMode,
   belowPlatformWater: boolean,
   crubTech: boolean,
@@ -180,7 +197,7 @@ export function resolveTileWaterSetting(
 function isWorldMinYEligible(
   tiles: readonly TileBaseAnalysis[], getShape: (tile: TileBaseAnalysis) => GeneratedShape | null | undefined, flat = false,
 ): boolean {
-  const states = tiles.map(tile => getShape(tile)?.worldMinY);
+  const states = tiles.map(tile => tile.worldMinY !== undefined ? tile.worldMinY : getShape(tile)?.worldMinY);
   // A flat build cannot raise its light pixels.
   return !states.some(state => state?.blocked || (flat && state?.raises))
     && tiles.some((tile, index) => states[index]?.saves && (!flat || tile.flatModeBehavior === FlatModeBehavior.ToggleableBuildAtWorldMinY));

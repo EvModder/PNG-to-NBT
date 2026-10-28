@@ -312,6 +312,11 @@ export const messages = {
   buildMode: {
     partyMinHeightLabel: catalog.buildMode.partyMinHeightLabel,
     partyMinHeightTooltip: catalog.buildMode.partyMinHeightTooltip,
+    joinTilesLabel: catalog.buildMode.joinTilesLabel,
+    joinTilesTooltip: catalog.buildMode.joinTilesTooltip,
+    joinedEndLimit: catalog.buildMode.joinedEndLimit,
+    joinedTerrain: catalog.buildMode.joinedTerrain,
+    joinedTooTall: catalog.buildMode.joinedTooTall,
     label: catalog.buildMode.label,
     staircaseGroupLabel: catalog.buildMode.staircaseGroupLabel,
     suppressGroupLabel: catalog.buildMode.suppressGroupLabel,
@@ -476,6 +481,7 @@ export const messages = {
     analyzingProgress(completed: number, total: number): string {
       return formatTemplate(catalog.upload.analyzingProgress, { completed, total });
     },
+    joining: catalog.upload.joining,
     fillerAnalysis: catalog.upload.fillerAnalysis,
     fillerAnalysisProgress(completed: number, total: number): string {
       return formatTemplate(catalog.upload.fillerAnalysisProgress, { completed, total });
@@ -484,6 +490,7 @@ export const messages = {
     materialAnalysisProgress(completed: number, total: number): string {
       return formatTemplate(catalog.upload.materialAnalysisProgress, { completed, total });
     },
+    placementAnalysis: catalog.upload.placementAnalysis,
     convertButton(isConverting: boolean, isZip: boolean): string {
       if (isConverting) return catalog.upload.convertButtonConverting;
       return isZip ? catalog.upload.convertButtonZip : catalog.upload.convertButtonNbt;

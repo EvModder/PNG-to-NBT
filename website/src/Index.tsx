@@ -46,6 +46,7 @@ import {
   DEFAULT_SORT_DIR,
   DEFAULT_MC_UNITS,
   DEFAULT_MAX_PER_SPLIT,
+  DEFAULT_JOIN_TILES,
   DEFAULT_COLUMN_ORDER,
   DEFAULT_SHOW_TRANSPARENT_ROW,
   DEFAULT_SHOW_EXCLUDED_BLOCKS,
@@ -86,6 +87,7 @@ import {
 import { BASE_COLORS, TRANSPARENCY_BASE_INDEX, WATER_BASE_INDEX, Shade } from "@/data/mapColors";
 import { STORAGE_KEYS as LS_KEYS } from "@/data/storageKeys";
 import { getEnvironmentalSettings, isGrowthCoverEnabled, scopeEnvironmentalPalette } from "@/lib/environmentalSupport";
+import { getJoinedFlatAnalysis, getJoinedMapGeometry, getJoinedSelection } from "@/lib/tileGeometryJoined";
 import { getPlacementWarnings } from "@/lib/placementWarnings";
 import { getCommonSupportChoices } from "@/lib/blockSupport";
 import { getDarkTheme, observeTheme, toggleTheme } from "@/lib/theme";
@@ -175,6 +177,7 @@ import {
   CRUBTECH_WATER_DROPS,
   WATER_DROP_INPUT_ORDER,
   getUsedWaterShades,
+  mergeWaterStats,
   normalizeUsedWaterDrops,
   resolveTileWaterSetting,
   getFlatBuildAtWorldMinYEligible,
@@ -281,6 +284,7 @@ type TileBaseAnalysis = {
   baseNorthlineShape: GeneratedShape | null;
   flatModeBehavior: FlatModeBehavior;
   isFlatShape: boolean;
+  worldMinY?: GeneratedShape["worldMinY"] | null;
 };
 type TileGeometryAnalysis = TileBaseAnalysis & {
   shapeMap: Partial<Record<BuildMode, GeneratedShape>>;
@@ -294,6 +298,7 @@ type TileAnalysis = TileGeometryAnalysis & {
 };
 type TileAnalysisResult = {
   buildMode: BuildMode;
+  joined?: Awaited<ReturnType<typeof getJoinedMapGeometry>>;
   tileGeometryAnalyses: TileGeometryAnalysis[];
   aggregateFillerRoleCounts: Map<FillerRole, number>;
   useCrubTech: boolean;
@@ -302,7 +307,7 @@ type AnalysisProgress = {
   completed: number;
   total: number;
 };
-type TileAnalysisPhase = "generating" | "fillerAnalysis";
+type TileAnalysisPhase = "generating" | "joining" | "fillerAnalysis";
 
 // One array for every preset without custom colors, so that effects keyed on them do not rerun each render.
 const EMPTY_CUSTOM_COLORS: ColorRgb[] = [];
@@ -508,7 +513,8 @@ function getStaircaseModeOptionsForState(
   }
   if (hasMultipleTiles) {
     if (tileDerivedImageStats.length === 0) return DEFAULT_STAIRCASE_OPTIONS;
-    const flatVisible = tileDerivedImageStats.every(tile => tile.flatModeBehavior !== FlatModeBehavior.None);
+    // The analyses, once there, also know whether combined tiles stay flat together.
+    const flatVisible = (tileBaseAnalyses.length ? tileBaseAnalyses : tileDerivedImageStats).every(tile => tile.flatModeBehavior !== FlatModeBehavior.None);
     const inclineUpVisible = tileDerivedImageStats.every(tile =>
       tile.allSameShade === Shade.Dark &&
       getUsedWaterShades(tile.usedShadesByColorKey).size === 0 &&
@@ -630,6 +636,7 @@ const Index = () => {
     return isSuppressStepDirection(storedDirection) ? storedDirection : DEFAULT_VS_FILLER_LOAD_DIRECTION;
   });
   const [partyMinHeight, setPartyMinHeight] = useState(() => loadCached(LS_KEYS.partyMinHeight, DEFAULT_PARTY_MIN_HEIGHT));
+  const [joinTiles, setJoinTiles] = useState(() => loadCached(LS_KEYS.joinTiles, DEFAULT_JOIN_TILES));
   const [proPaletteSeed, setProPaletteSeed] = useState(() => loadCached(LS_KEYS.paletteSeed, DEFAULT_PALETTE_SEED));
   const calcProPaletteSeed = useDeferredValue(proPaletteSeed);
   const [layerGap, setLayerGap] = useState(() => loadCached(LS_KEYS.layerGap, DEFAULT_LAYER_GAP));
@@ -854,6 +861,12 @@ const Index = () => {
   );
   const parsedImageSet = decodedImageSet ?? parsedImageSetState;
   const parsedTiles = parsedImageSet?.tiles ?? [];
+  const joinedSelection = useMemo(() => getJoinedSelection(
+    selectedTileIndices.length > 0 ? parsedTiles.filter((_, index) => selectedTileIndices.includes(index)) : parsedTiles,
+  ), [parsedTiles, selectedTileIndices]);
+  const joinSelection = joinTiles && !markSuppressLoadSpotsInSchematic ? joinedSelection : null;
+  // Suppress modes build each tile alone. Tiles combined into one build stand on no platform, so nothing can be assumed below one.
+  const combines = (mode: BuildMode) => !!joinSelection && !isSuppressBuildMode(mode);
   // Never flash a new raw upload before validation accepts it.
   const hideUploadedPreview = !decodedColorGrid && imageData !== acceptedUpload;
   const expectedTileShape = getExpectedTileShape(imageData, effectiveInvalidDimensionsMode);
@@ -917,7 +930,7 @@ const Index = () => {
   );
   const flatInputPalette = effectiveInvalidColorsPalette === "current-flat";
   // Allow dropped water, or top-aligned water columns with room below the surface.
-  const allowDeepFlatWater = belowPlatformWater || !buildAtWorldMinY;
+  const allowDeepFlatWater = (belowPlatformWater && !combines(buildMode)) || !buildAtWorldMinY;
   const inputPaletteEquivalence = useMemo(
     () => compareInputColorPalettes(imageData, customColors, JSON.parse(selectedColorKey), allowDeepFlatWater,
       imageData ? getTargetTileDimensions(imageData.width, imageData.height, effectiveInvalidDimensionsMode) : undefined),
@@ -1057,6 +1070,7 @@ const Index = () => {
       [LS_KEYS.sortDir]: sortDir,
       [LS_KEYS.showStacks]: showStacks,
       [LS_KEYS.maxPerSplit]: showMaxPerSplit,
+      [LS_KEYS.joinTiles]: joinTiles,
       [LS_KEYS.columnOrder]: columnOrder,
       [LS_KEYS.showTransparentRow]: showTransparentRow,
       [LS_KEYS.showExcludedBlocks]: showExcludedBlocks,
@@ -1127,6 +1141,7 @@ const Index = () => {
   const [tileAnalysesState, setTileAnalysesState] = useState<TileAnalysis[]>([]);
   const [isAnalyzingMaterials, setIsAnalyzingMaterials] = useState(false);
   const [materialAnalysisProgress, setMaterialAnalysisProgress] = useState<AnalysisProgress | null>(null);
+  const [isCheckingPlacements, setIsCheckingPlacements] = useState(false);
   const [pendingTransparentMaterialRefresh, setPendingTransparentMaterialRefresh] = useState(false);
   useEffect(() => {
     document.documentElement.lang = messages.locale;
@@ -1181,12 +1196,12 @@ const Index = () => {
     [calcDarkWaterDrop, calcFlatWaterDrop, calcLightWaterDrop, usedWaterShades],
   );
   const getTileWaterSetting = useCallback(
-    (tileDerivedImageStats: DerivedImageStats, targetBuildMode: BuildMode): TileWaterSetting => {
+    (tileDerivedImageStats: Parameters<typeof resolveTileWaterSetting>[0], targetBuildMode: BuildMode): TileWaterSetting => {
       return resolveTileWaterSetting(
-        tileDerivedImageStats, targetBuildMode, belowPlatformWater, crubTech, usesWaterForWater, normalizedDeferredWaterDrops,
+        tileDerivedImageStats, targetBuildMode, belowPlatformWater && !combines(targetBuildMode), crubTech, usesWaterForWater, normalizedDeferredWaterDrops,
       );
     },
-    [crubTech, normalizedDeferredWaterDrops, belowPlatformWater, usesWaterForWater],
+    [crubTech, normalizedDeferredWaterDrops, belowPlatformWater, usesWaterForWater, joinSelection],
   );
   const showMixStepsToggle = useMemo(
     () =>
@@ -1339,7 +1354,7 @@ const Index = () => {
           );
         };
 
-        const nextBaseAnalyses = await Promise.all(parsedTiles.map(async (tile, index) => {
+        const discoveredTiles = await Promise.all(parsedTiles.map(async (tile, index) => {
           const tileDerivedStats = tileDerivedImageStats[index];
           const hasWater = getUsedWaterShades(tileDerivedStats.usedShadesByColorKey).size > 0;
           const discoveryIncludesTransparentBlocks = shouldIncludeTransparentBlocks(
@@ -1374,6 +1389,16 @@ const Index = () => {
         }));
 
         if (cancelled) return;
+
+        // Tiles combined into one build are flat only if the whole area is, edges included.
+        let nextBaseAnalyses: TileBaseAnalysis[] = discoveredTiles;
+        const joinedTiles = joinSelection ? discoveredTiles.filter(tile => joinSelection.tiles.includes(tile.tile)) : [];
+        if (joinSelection && joinedTiles.every(tile => tile.isFlatShape)) {
+          const flat = getJoinedFlatAnalysis(joinSelection,
+            getTileWaterSetting(mergeWaterStats(joinedTiles.map(tile => tile.derivedImageStats)), BuildMode.Flat)?.kind === "top-aligned");
+          nextBaseAnalyses = discoveredTiles.map(tile => !joinedTiles.includes(tile) ? tile
+            : { ...tile, ...flat, isFlatShape: flat.flatModeBehavior !== FlatModeBehavior.None });
+        }
 
         const nextFlatModeBehavior = getAggregatedFlatModeBehavior(nextBaseAnalyses);
         const nextIsFlatShape = nextBaseAnalyses.length > 0 && nextBaseAnalyses.every(tile => tile.isFlatShape);
@@ -1423,10 +1448,42 @@ const Index = () => {
         }
 
         const nextBuildAtWorldMinYEligible = getBuildAtWorldMinYEligibleForBuildMode(nextBaseAnalyses, nextResolvedBuildMode);
-        const nextActiveBuildAtWorldMinY = nextBuildAtWorldMinYEligible && buildAtWorldMinY;
+        let nextActiveBuildAtWorldMinY = nextBuildAtWorldMinYEligible && buildAtWorldMinY;
         const nextUseCrubTechShadeFillers =
           crubTech &&
           isCrubTechBuildMode(nextResolvedBuildMode);
+        let joined: TileAnalysisResult["joined"];
+        const selected = joinTiles && selectedTileIndices.length > 0
+          ? nextBaseAnalyses.filter((_, index) => selectedTileIndices.includes(index)) : nextBaseAnalyses;
+        const selection = combines(nextResolvedBuildMode) && joinSelection;
+        if (selection) {
+          const hasTransparency = selected.some(tile => tile.derivedImageStats.hasTransparency);
+          const generateJoined = () => getJoinedMapGeometry(selection, {
+            environmentalPalette: selected.length === totalTiles ? environmentalPalette
+              : scopeEnvironmentalPalette(environmentalPalette, key => selected.some(tile => tile.derivedImageStats.usedShadesByColorKey.has(key))),
+            buildMode: nextResolvedBuildMode, paletteSeed: paletteSeedOffset, partyMinHeight,
+            hasWater: selected.some(tile => tile.hasWater), hasTransparency,
+            includeTransparentBlocks: shouldIncludeTransparentBlocks(transparentBlockMapping, hasTransparency, nextResolvedBuildMode),
+            waterSetting: getTileWaterSetting(mergeWaterStats(selected.map(tile => tile.derivedImageStats)), nextResolvedBuildMode),
+            enableWaterConvenience: supportMode !== SupportMode.None,
+            buildAtWorldMinY: nextActiveBuildAtWorldMinY, selectedStepDirection: effectiveSuppressStepDirection,
+          }, () => {
+            startAnalysis();
+            // One pass over every tile at once, with no count to show.
+            setAnalysisPhase("joining");
+          }, controller.signal);
+          joined = await generateJoined();
+          if (cancelled) return;
+          // Only the combined shape shows what the world's lowest Y does to it. Generate again if that changes the answer.
+          const worldMinY = joined.shape.worldMinY ?? null;
+          nextBaseAnalyses = nextBaseAnalyses.map(tile => joined!.tiles.has(tile.tile) ? { ...tile, worldMinY: tile.worldMinY ?? worldMinY } : tile);
+          const active = buildAtWorldMinY && getBuildAtWorldMinYEligibleForBuildMode(nextBaseAnalyses, nextResolvedBuildMode);
+          if (active !== nextActiveBuildAtWorldMinY) {
+            nextActiveBuildAtWorldMinY = active;
+            joined = await generateJoined();
+            if (cancelled) return;
+          }
+        }
         const tilePalettes = environmentalPalette && nextBaseAnalyses.map(tile => hasMultipleTiles
           ? scopeEnvironmentalPalette(environmentalPalette, key => tile.derivedImageStats.usedShadesByColorKey.has(key)) : environmentalPalette);
         const canReuseBaseGeometry = !nextActiveBuildAtWorldMinY && isStaircaseBuildMode(nextResolvedBuildMode);
@@ -1442,6 +1499,12 @@ const Index = () => {
           for (const [index, tile] of nextBaseAnalyses.entries()) {
             if (tilePalettes?.[index]) continue;
             const waterSetting = getTileWaterSetting(tile.derivedImageStats, nextResolvedBuildMode);
+            const joinedTile = joined?.tiles.get(tile.tile);
+            if (joinedTile) {
+              nextTileGeometryAnalyses[index] = { ...tile, ...joinedTile };
+              advanceProgress();
+              continue;
+            }
             const shapeMap = tile.baseShapeMap;
             const northlineShape = tile.baseNorthlineShape;
             const supportShape = nextResolvedBuildMode === BuildMode.Flat
@@ -1452,7 +1515,6 @@ const Index = () => {
             nextTileGeometryAnalyses[index] = {
               ...tile,
               waterSetting,
-              flatModeBehavior: tile.derivedImageStats.flatModeBehavior,
               shapeMap,
               northlineShape,
               supportShape,
@@ -1483,7 +1545,7 @@ const Index = () => {
               nextResolvedBuildMode,
             );
             const waterSetting = getTileWaterSetting(tile.derivedImageStats, nextResolvedBuildMode);
-            const finalGeometry = await getTileFinalGeometry(tile.tile.cacheKey, {
+            const finalGeometry = joined?.tiles.get(tile.tile) ?? await getTileFinalGeometry(tile.tile.cacheKey, {
               environmentalPalette: tilePalettes?.[index],
               colorGrid: tile.tile.colorGrid,
               allSameShade: tile.derivedImageStats.allSameShade,
@@ -1519,7 +1581,6 @@ const Index = () => {
             nextTileGeometryAnalyses[index] = {
               ...tile,
               waterSetting,
-              flatModeBehavior: tile.derivedImageStats.flatModeBehavior,
               ...finalGeometry,
             };
           }));
@@ -1538,6 +1599,7 @@ const Index = () => {
         startTransition(() => {
           setAnalysisResult({
             buildMode: nextResolvedBuildMode,
+            joined,
             tileGeometryAnalyses: nextTileGeometryAnalyses,
             aggregateFillerRoleCounts: nextAggregateFillerRoleCounts,
             useCrubTech: nextUseCrubTechShadeFillers,
@@ -1582,6 +1644,9 @@ const Index = () => {
     calcSuppressCenterOut,
     paletteSeedOffset,
     partyMinHeight,
+    joinTiles,
+    joinSelection,
+    joinTiles ? selectedTileIndices : null,
     supportMode,
     mixedStepMaxHeight,
     mixedStepPalette,
@@ -1632,7 +1697,7 @@ const Index = () => {
   const effectiveForceZ129 = crubTechControlsActive2LayerSettings || forceZ129;
   const effectiveApplySupportFloorYs = lockFlatBuildMode ? flatAssumeSupportFloor : modeAssumeSupportFloor;
   const supportFloorLocked = crubTechControlsActive2LayerSettings || effectiveBuildMode === BuildMode.StaircaseParty;
-  const effectiveBelowPlatformWater = crubTechControlsActive2LayerSettings || belowPlatformWater;
+  const effectiveBelowPlatformWater = crubTechControlsActive2LayerSettings || (belowPlatformWater && !combines(effectiveBuildMode));
   const uiFillerAssignments = useMemo(
     () => createFillerAssignments(
       effectiveSupportFillerBlock,
@@ -1789,9 +1854,12 @@ const Index = () => {
     }
 
     setIsAnalyzingMaterials(true);
+    setIsCheckingPlacements(false);
     setMaterialAnalysisProgress(totalTiles > 1 ? { completed: 0, total: totalTiles } : null);
     // The banners read each shape's placement warnings from a cache, once the counts are current.
     // Checking each tile as it is counted fills it, so that no render checks every tile at once.
+    // Tiles combined into one shape are also checked as that shape, in one piece.
+    const combined = analysisResult?.joined?.buildMode === effectiveBuildMode ? analysisResult.joined : undefined;
 
     void (async () => {
       await yieldToMainThread();
@@ -1834,6 +1902,14 @@ const Index = () => {
         }
       }
 
+      if (combined) {
+        setIsCheckingPlacements(true);
+        // The first frame shows the status, and the check starts in the next.
+        await yieldToMainThread();
+        await yieldToMainThread();
+        if (cancelled) return;
+        checkPlacements([combined.shape]);
+      }
       if (cancelled) return;
       previousMaterialInputsRef.current = {
         autoPickSupports,
@@ -2051,6 +2127,8 @@ const Index = () => {
     () => aggregateMaterialCounts(selectedTileAnalyses.flatMap(tile => (tile.materialNeedStats ? [tile.materialNeedStats] : [])), "max"),
     [selectedTileAnalyses],
   );
+  // Tiles built as one schematic are one split. The selection tells so at once, before its combined geometry is ready.
+  const combinesSelection = combines(effectiveBuildMode);
   // The largest need of any one split is the total unless two splits need the same thing, so only then is there a choice.
   const maxPerSplitDiffers = (
     Object.entries(selectionMaterialCountsSum.blockCounts).some(([block, count]) => selectionMaterialCountsMax.blockCounts[block] !== count)
@@ -2098,12 +2176,13 @@ const Index = () => {
   const materialCountsView = useMemo(
     () => {
       if (selectedTileAnalysis && selectedTileMaterialNeedStats) return selectedTileMaterialNeedStats;
-      return showMaxPerSplit ? selectionMaterialCountsMax : selectionMaterialCountsSum;
+      return showMaxPerSplit && !combinesSelection ? selectionMaterialCountsMax : selectionMaterialCountsSum;
     },
     [
       selectedTileAnalysis,
       selectedTileMaterialNeedStats,
       showMaxPerSplit,
+      combinesSelection,
       selectionMaterialCountsMax,
       selectionMaterialCountsSum,
     ],
@@ -2134,7 +2213,7 @@ const Index = () => {
     hasCurrentMaterialAnalysis && maxPerSplitDiffers,
     (holdResolvedMaterialUi || isParsingImage) && countedTilesRef.current === parsedTiles,
   );
-  const showMaxPerSplitOption = hasMultipleTiles && selectedTileCount !== 1 && maxPerSplitDiffersForImage;
+  const showMaxPerSplitOption = hasMultipleTiles && selectedTileCount !== 1 && !combinesSelection && maxPerSplitDiffersForImage;
   const formatRequiredCount = useCallback((count: number) => (showStacks ? formatStacks(count) : count), [showStacks]);
 
   useEffect(() => {
@@ -2260,6 +2339,7 @@ const Index = () => {
         if (decodedPreset.westEastSlopeRun !== undefined) setWestEastSlopeRun(decodedPreset.westEastSlopeRun);
         if (decodedPreset.westEastSlopeRise !== undefined) setWestEastSlopeRise(decodedPreset.westEastSlopeRise);
         if (decodedPreset.partyMinHeight !== undefined) setPartyMinHeight(decodedPreset.partyMinHeight);
+        if (decodedPreset.joinTiles !== undefined) setJoinTiles(decodedPreset.joinTiles);
       }
 
       if (decodedColorGrid) {
@@ -2558,6 +2638,7 @@ const Index = () => {
         westEastSlopeRun,
         westEastSlopeRise,
         partyMinHeight,
+        joinTiles,
       }),
     );
     if (includeImage && imageColorGrid && imageValid) {
@@ -2596,6 +2677,7 @@ const Index = () => {
     westEastSlopeRun,
     westEastSlopeRise,
     partyMinHeight,
+    joinTiles,
     imageColorGrid,
     imageValid,
   ]);
@@ -2823,7 +2905,13 @@ const Index = () => {
       const exportEntries: { name: string; data: Uint8Array }[] = [];
 
       const convertTileToNbtEntries = layerSplit ? convertToCrubTechLayerSplitNbtEntries : convertToNbtEntries;
-      for (const tile of exportTileAnalyses) {
+      if (joinedExport && !layerSplit) {
+        const entries = await convertToNbtEntries(joinedExport.shape, { ...exportOptions, footprint: joinedExport.footprint });
+        // Part of an image is named by its corner tiles, the first and last in reading order.
+        const tiles = [...joinedExport.tiles.keys()];
+        const corners = tiles.length < tileAnalyses.length ? getTilePositionSuffix(tiles[0]) + getTilePositionSuffix(tiles.at(-1)!) : "";
+        exportEntries.push({ name: `${buildExportStem(baseName, suffix, null)}${corners}.nbt`, data: entries[0].data });
+      } else for (const tile of exportTileAnalyses) {
         if (!tile.supportShape) throw new Error(messages.parsing.conversionFailed);
         const tileEntries = await convertTileToNbtEntries(tile.supportShape, exportOptions);
         const exportTile = hasMultipleTiles ? tile.tile : null;
@@ -3110,15 +3198,21 @@ const Index = () => {
     markSuppressLoadSpotsInSchematic,
     suppressLoadSpotMarkerBlock,
   };
+  // The analysis says what was combined, since its tiles are then pieces of that build and not builds of their own.
+  // Until it catches up with another selection, there is nothing right to export.
+  const joinedExport = analysisResult?.joined?.buildMode === effectiveBuildMode
+    && analysisResult.joined.tiles.size === activeOutputTileAnalyses.length
+    && activeOutputTileAnalyses.every(tile => analysisResult.joined!.tiles.has(tile.tile)) ? analysisResult.joined : undefined;
+  const staleCombine = !!analysisResult?.joined && !joinedExport;
   // Suppression encodes phased workflows; its file height is not a static build height.
   // Flat shading already says a build is level.
   const heightShape = isSuppressBuildMode(effectiveBuildMode) || effectiveBuildMode === BuildMode.Flat ? null
-    : hasCurrentMaterialAnalysis && activeOutputTileAnalyses.length === 1 ? activeOutputTileAnalyses[0].supportShape : null;
+    : joinedExport?.shape ?? (hasCurrentMaterialAnalysis && activeOutputTileAnalyses.length === 1 ? activeOutputTileAnalyses[0].supportShape : null);
   const stepShape = isStepRangeMode && activeOutputTileAnalyses.length === 1 ? activeOutputTileAnalyses[0].supportShape : null;
   const suppressStepCount = stepShape?.suppressStepLayout?.buildMode === effectiveBuildMode
     ? stepShape.parts.reduce((count, part) => count + Number(part.suppressStepIndex !== undefined), 0) : null;
-  const schematicHeight = useMemo(() => heightShape ? getExportHeight(heightShape, exportOptions) : null,
-    [heightShape, currentMaterialInputSignature,
+  const schematicHeight = useMemo(() => heightShape ? getExportHeight(heightShape, { ...exportOptions, footprint: joinedExport?.footprint }) : null,
+    [heightShape, joinedExport?.footprint.width, joinedExport?.footprint.depth, currentMaterialInputSignature,
       effectiveBuildMode, activeSuppressDirection, suppressCenterOut, crubTechControlsActive2LayerSettings,
       markSuppressLoadSpotsInSchematic, suppressLoadSpotMarkerBlock, keepSuppressExtras, effectiveSuppress2LayerLatePairY,
       exportOptions.westEastSlope?.run, exportOptions.westEastSlope?.rise]);
@@ -3330,6 +3424,7 @@ const Index = () => {
       }
       if (isAnalyzingTiles) {
         if (!hasMultipleTiles) return null;
+        if (analysisPhase === "joining") return messages.upload.joining;
         if (analysisProgress && analysisProgress.total > 0) {
           return analysisPhase === "fillerAnalysis"
             ? messages.upload.fillerAnalysisProgress(analysisProgress.completed, analysisProgress.total)
@@ -3338,6 +3433,7 @@ const Index = () => {
         return analysisPhase === "fillerAnalysis" ? messages.upload.fillerAnalysis : messages.upload.analyzing;
       }
       if (isAnalyzingMaterials) {
+        if (isCheckingPlacements) return messages.upload.placementAnalysis;
         if (!hasMultipleTiles) return messages.upload.materialAnalysis;
         if (materialAnalysisProgress && materialAnalysisProgress.total > 0) {
           return messages.upload.materialAnalysisProgress(
@@ -3356,6 +3452,7 @@ const Index = () => {
       analysisProgress,
       analysisPhase,
       isAnalyzingMaterials,
+      isCheckingPlacements,
       materialAnalysisProgress,
       hasMultipleTiles,
     ],
@@ -3363,8 +3460,8 @@ const Index = () => {
   const showTileSelection = hasMultipleTiles && !!displayImageData && imageValid;
   const generateButtonLabel = messages.upload.convertButton(
     false,
-    hasMultipleTiles ? effectiveSelectedTileCount !== 1
-      : buildMode === BuildMode.SuppressSplitRow || buildMode === BuildMode.SuppressSplitChecker,
+    !joinedExport && (hasMultipleTiles ? effectiveSelectedTileCount !== 1
+      : buildMode === BuildMode.SuppressSplitRow || buildMode === BuildMode.SuppressSplitChecker),
   );
   const layerSplitNbtCount = useMemo(
     () => activeOutputTileAnalyses.reduce(
@@ -3557,7 +3654,7 @@ const Index = () => {
   const { supportChoiceWarning, placementWarnings } = useMemo(() => {
     // Placements are checked with the materials, tile by tile. Until those are current, the shapes or the settings are not.
     const warnings = imageValid && hasCurrentMaterialAnalysis
-      ? checkPlacements(activeOutputTileAnalyses.flatMap(tile => tile.supportShape ? [tile.supportShape] : [])) : [];
+      ? checkPlacements(joinedExport ? [joinedExport.shape] : activeOutputTileAnalyses.flatMap(tile => tile.supportShape ? [tile.supportShape] : [])) : [];
     let supportChoiceWarning: ReturnType<typeof messages.preview.fragileSupportOverrideWarning> | null = null;
     const placementWarnings = warnings.flatMap(({ kind, blocks, invalid, world, support, missingPlacements, canSelectPodzol, spreadable }) => {
       const message = messages.preview.placementWarning(kind, blocks, support, missingPlacements, spreadable);
@@ -3571,7 +3668,7 @@ const Index = () => {
       return [{ ...message, kind, invalid, world, canSelectPodzol }];
     });
     return { supportChoiceWarning, placementWarnings };
-  }, [imageValid, activeOutputTileAnalyses, checkPlacements, buildSelections, uiFillerAssignments, minecraftVersion, hasCurrentMaterialAnalysis, usedColorKeys]);
+  }, [imageValid, joinedExport, activeOutputTileAnalyses, checkPlacements, buildSelections, uiFillerAssignments, minecraftVersion, hasCurrentMaterialAnalysis, usedColorKeys]);
 
   // Until the materials are counted, the image alone tells which colors the selected tiles build.
   const selectionImageStats = useMemo(
@@ -3597,7 +3694,8 @@ const Index = () => {
     const blocksOf = (hasRole: (role: FillerRole) => boolean) => new Set([...fillerRoleCounts].flatMap(([role, count]) =>
       count > 0 && hasRole(role) ? normalizeBlockId(resolveAssignedFillerName(assignments, role) ?? "") : []));
     // A noobline in one level line, as in every flat or Northline build, can stay on the platform between maps.
-    const nooblineStays = activeOutputTileAnalyses.every(tile => !tile.supportShape || getCachedShapeNooblineIsSingleY(tile.supportShape));
+    const nooblineStays = (joinedExport ? [joinedExport.shape] : activeOutputTileAnalyses.map(tile => tile.supportShape))
+      .every(shape => !shape || getCachedShapeNooblineIsSingleY(shape));
     const isNoobline = (role: FillerRole) => nooblineStays && role.startsWith("shade_north_row");
     const uses = { colorBlocks, supports: blocksOf(role => !role.startsWith("shade_")), fillers: blocksOf(role => role.startsWith("shade_") && !isNoobline(role)) };
     const noobline = blocksOf(isNoobline), kinds = Object.keys(uses) as (keyof typeof uses)[];
@@ -3611,7 +3709,7 @@ const Index = () => {
     for (const blocks of Object.values(materials)) blocks.sort();
     return materials;
   }, [hasCurrentMaterialAnalysis, materialCountsDisplayView, uiFillerAssignments, selectionImageStats, transparentBlockMapping, effectiveBuildMode, buildSelections,
-    activeOutputTileAnalyses]);
+    joinedExport, activeOutputTileAnalyses]);
 
   // Keep small-image notices and counts together; larger jobs use their live loading state.
   const previewAnalysisDisplay = useHeldValueWhilePending(
@@ -4091,7 +4189,13 @@ const Index = () => {
               layerSplitButtonLabel={layerSplitGenerateButtonLabel}
               converting={converting}
               generateButtonLabel={generateButtonLabel}
-              busy={previewBusy || holdResolvedMaterialUi}
+              joinedExportSettings={effectiveSelectedTileCount > 1 && !isSuppressBuildMode(effectiveBuildMode) ? {
+                enabled: combinesSelection,
+                eligible: !markSuppressLoadSpotsInSchematic && !!joinedSelection,
+                setEnabled: setJoinTiles, height: joinedExport ? schematicHeight : null,
+                hasTransparency: joinedExport?.hasTransparency ?? false,
+              } : undefined}
+              busy={previewBusy || holdResolvedMaterialUi || staleCombine}
               busyText={previewStatusText}
               {...previewAnalysisDisplay}
               showRangeControls={showPreviewRangeControls}
@@ -4163,7 +4267,7 @@ const Index = () => {
         applySupportFloorYsDisabled={supportFloorLocked}
         belowPlatformWater={effectiveBelowPlatformWater}
         setBelowPlatformWater={setBelowPlatformWater}
-        belowPlatformWaterDisabled={crubTechControlsActive2LayerSettings}
+        belowPlatformWaterDisabled={crubTechControlsActive2LayerSettings || combinesSelection}
         skipEmptySuppressSteps={skipEmptySuppressSteps && !activeKeepSuppressExtras}
         setSkipEmptySuppressSteps={setSkipEmptySuppressSteps}
         skipEmptySuppressStepsDisabled={activeKeepSuppressExtras}

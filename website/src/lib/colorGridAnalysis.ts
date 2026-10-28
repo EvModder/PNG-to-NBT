@@ -15,6 +15,7 @@
  * - getBelowPlatformWaterBlockedDirections()
  * - deriveImageStats()
  * - aggregateDerivedImageStats()
+ * - analyzeFlatModeBehavior()
  *
  * Callers:
  * - src/Index.tsx
@@ -29,6 +30,7 @@
  * - src/lib/suppressLoadMarkers.ts
  * - src/lib/suppressSteps.ts
  * - src/lib/tileGeometry.ts
+ * - src/lib/tileGeometryJoined.ts
  * - src/lib/tileGeometryWorkerClient.ts
  * - src/lib/tileGeometryWorkerTypes.ts
  * - src/lib/tileParsingWorkerTypes.ts
@@ -93,6 +95,7 @@ type VoidShadowSummary = {
 // - src/lib/colorGridParsingCore.ts
 // - src/lib/generationPolicy.ts
 // - src/lib/tileGeometry.ts
+// - src/lib/tileGeometryJoined.ts
 // - src/lib/tileGeometryWorkerClient.ts
 // - src/lib/tileGeometryWorkerTypes.ts
 export enum FlatModeBehavior {
@@ -284,12 +287,14 @@ function findAllSameShade(colorFrequencyMap: ColorFrequencyMap): Shade | undefin
   return allSameShade;
 }
 
-function analyzeFlatModeBehavior(colorGrid: ColorGrid): FlatModeBehavior {
+// Callers:
+// - src/lib/tileGeometryJoined.ts
+export function analyzeFlatModeBehavior(colorGrid: ColorGrid): FlatModeBehavior {
   let hasAnyFlatSouthOfTransparency = false;
   let hasAnyLightSouthOfTransparency = false;
 
-  for (let x = 0; x < MAP_SIZE; ++x) {
-    for (let z = 0; z < MAP_SIZE; ++z) {
+  for (let x = 0; x < colorGrid.length; ++x) {
+    for (let z = 0; z < colorGrid[x].length; ++z) {
       const color = colorGrid[x][z];
       if (isTransparentColor(color)) continue;
       if (isWaterColor(color)) {
