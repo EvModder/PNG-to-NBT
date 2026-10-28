@@ -126,9 +126,10 @@ export function isShapeFillerCell(cell: ShapeCell): cell is FillerRole[] {
 }
 
 const SHAPE_COORD_Z_OFFSET = 256;
-const SHAPE_COORD_Y_OFFSET = 4096;
-const SHAPE_COORD_Z_SIZE = 512;
-const SHAPE_COORD_Y_SIZE = 8192;
+// Room for joined staircase maps; keys remain exact integers for X < 4096.
+const SHAPE_COORD_Y_OFFSET = 65536;
+const SHAPE_COORD_Z_SIZE = 65536;
+const SHAPE_COORD_Y_SIZE = 131072;
 
 // Callers:
 // - src/lib/nbtExport.ts
@@ -268,7 +269,7 @@ export function isWithinShapeBounds(
   bounds: ShapePart["bounds"],
   supportFloorYs: ReadonlySet<number>,
 ): boolean {
-  if (candidate.x < 0 || candidate.x >= MAP_SIZE) return false;
+  if (candidate.x < 0 || candidate.x > (bounds.maxX ?? MAP_SIZE - 1)) return false;
   if (candidate.z < bounds.minZ || candidate.z > bounds.maxZ) return false;
   if (supportFloorYs.has(candidate.y)) return false;
   return true;

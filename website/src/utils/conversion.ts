@@ -140,6 +140,7 @@ export function isStaircaseBuildMode(buildMode: BuildMode): boolean {
 // - src/Index.tsx
 // - src/api/generateTile.ts
 // - src/lib/nbtExport.ts
+// - src/lib/shapeGeneration.ts
 // - src/lib/suppressLoadMarkers.ts
 export function isSuppressBuildMode(buildMode: BuildMode): boolean {
   return !isStaircaseBuildMode(buildMode);

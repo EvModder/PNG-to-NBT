@@ -43,8 +43,8 @@ The API suite also checks the help table's options, defaults, enums and numeric 
 against actual generation/validation, including mode-dependent adjustments.
 When changing generation behavior, update the API adapter, standalone contract, help
 table and parity tests in the same commit as the feature. Prefer shared engine policy
-over duplicated rules. UI-only changes need no API option. Do not silently widen the
-single-128x128-tile input contract.
+over duplicated rules. UI-only changes need no API option; multi-tile joining remains
+outside the single-128x128-tile contract. Do not silently widen that input contract.
 
 Targeted support eligibility and placement checks:
 ```bash
@@ -114,3 +114,10 @@ bun tests/exportHeight.mts
 
 Compares the reported height with exported NBT dimensions, including split
 exports, slopes, water, load markers and CrubTech platforms.
+
+Joined staircase checks:
+```bash
+bun run test:joined
+```
+
+Checks cross-tile shading, water depths, minimum heights and rectangular grids.

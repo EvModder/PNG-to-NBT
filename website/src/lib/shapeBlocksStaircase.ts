@@ -24,8 +24,8 @@
 import { Shade, type ColorGrid } from "@/types/color";
 import { BuildMode, FillerRole } from "@/types/conversion";
 import type { ShapeCoordKey } from "@/types/shape";
-import { MAP_SIZE, TRANSPARENT_COLOR, isTransparentColor, isWaterColor } from "@/utils/color";
 import { mulberry32 } from "@/utils/hash";
+import { TRANSPARENT_COLOR, isTransparentColor, isWaterColor } from "@/utils/color";
 import {
   buildColumnBlockRows, getCachedColumnPixelInfo, getWaterDepth, getWaterDrop, groupBlocksByColumn, isWaterBlock, makeFillerBlock,
   toColumnCoordKey, type ColumnCoordKey, type ColumnPixelCache, type FillerCandidate, type PositionedEntry, type ShapeBlock, type ShapeRef,
@@ -61,17 +61,16 @@ function makeVoidAwareShadeFiller(x: number, y: number, z: number): ShapeBlock {
   );
 }
 
-// Callers:
-// - src/lib/shapeGeneration.ts
-export function buildStaircaseBlocks(
+// Walks each column from the north: every block's height follows from the one before it.
+function walkStaircase(
   colorGrid: ColorGrid,
   omitWater: boolean,
   topAlignedWater: boolean,
-): ShapeBlock[] {
-  const blocks: ShapeBlock[] = [];
+  addBlock: (x: number, y: number, z: number, ref: ShapeRef) => void,
+): void {
   const baseY = 64;
   const topRowHasNorthlineFiller = (() => {
-    for (let x = 0; x < MAP_SIZE; ++x) {
+    for (let x = 0; x < colorGrid.length; ++x) {
       const color = colorGrid[x][0];
       if (!isTransparentColor(color) && !isWaterColor(color) && color.shade !== Shade.Light) return true;
     }
@@ -84,14 +83,11 @@ export function buildStaircaseBlocks(
     waterBottom?: number;
   }
 
-  const addBlock = (x: number, y: number, z: number, ref: ShapeRef) => {
-    blocks.push({ x, y, z, ref });
-  };
   const addVoidShadowFiller = (x: number, y: number, z: number) => addBlock(x, y, z, makeVoidAwareShadeFiller(x, y, z).ref);
 
-  for (let x = 0; x < MAP_SIZE; ++x) {
+  for (let x = 0; x < colorGrid.length; ++x) {
     let north: ColState = { y: baseY, transparent: true };
-    for (let z = 0; z < MAP_SIZE; ++z) {
+    for (let z = 0; z < colorGrid[0].length; ++z) {
       const color = colorGrid[x][z];
       if (isTransparentColor(color)) {
         north = { y: north.y, transparent: true };
@@ -163,7 +159,19 @@ export function buildStaircaseBlocks(
       }
     }
   }
+}
 
+// Callers:
+// - src/lib/shapeGeneration.ts
+export function buildStaircaseBlocks(
+  colorGrid: ColorGrid,
+  omitWater: boolean,
+  topAlignedWater: boolean,
+): ShapeBlock[] {
+  const blocks: ShapeBlock[] = [];
+  walkStaircase(colorGrid, omitWater, topAlignedWater, (x, y, z, ref) => {
+    blocks.push({ x, y, z, ref });
+  });
   return blocks;
 }
 
@@ -230,8 +238,8 @@ export function buildTransparentStaircaseBlocks(
   occupiedExtraBlocks: ShapeBlock[] = [],
 ): { blocks: ShapeBlock[]; suppressedTransparentVsCollisionCount: number } {
   let hasTransparency = false;
-  for (let x = 0; x < MAP_SIZE && !hasTransparency; ++x) {
-    for (let z = 0; z < MAP_SIZE; ++z) {
+  for (let x = 0; x < colorGrid.length && !hasTransparency; ++x) {
+    for (let z = 0; z < colorGrid[0].length; ++z) {
       if (isTransparentColor(colorGrid[x][z])) {
         hasTransparency = true;
         break;
@@ -241,7 +249,7 @@ export function buildTransparentStaircaseBlocks(
   if (!hasTransparency) return { blocks: [], suppressedTransparentVsCollisionCount: 0 };
 
   const occupiedRefsByCell = new Map<ColumnCoordKey, Map<number, ShapeRef>>();
-  const rowTopYByColumn = Array.from({ length: MAP_SIZE }, () => new Map<number, number>());
+  const rowTopYByColumn = Array.from({ length: colorGrid.length }, () => new Map<number, number>());
   let globalMinY = Infinity;
   let globalMaxY = -Infinity;
 
@@ -300,13 +308,13 @@ export function buildTransparentStaircaseBlocks(
   const transparentBlocks: ShapeBlock[] = [];
   let suppressedTransparentVsCollisionCount = 0;
 
-  for (let x = 0; x < MAP_SIZE; ++x) {
+  for (let x = 0; x < colorGrid.length; ++x) {
     const rowTopY = rowTopYByColumn[x];
-    const nextSeenY = new Array<number | undefined>(MAP_SIZE);
-    const nextSeenZ = new Array<number | undefined>(MAP_SIZE);
+    const nextSeenY = new Array<number | undefined>(colorGrid[0].length);
+    const nextSeenZ = new Array<number | undefined>(colorGrid[0].length);
     let southSeenY: number | undefined;
     let southSeenZ: number | undefined;
-    for (let z = MAP_SIZE - 1; z >= 0; --z) {
+    for (let z = colorGrid[0].length - 1; z >= 0; --z) {
       const topY = rowTopY.get(z);
       if (topY !== undefined) southSeenY = topY;
       if (topY !== undefined) southSeenZ = z;
@@ -315,7 +323,7 @@ export function buildTransparentStaircaseBlocks(
     }
 
     let northSeenY: number | undefined;
-    for (let z = 0; z < MAP_SIZE; ++z) {
+    for (let z = 0; z < colorGrid[0].length; ++z) {
       const color = colorGrid[x][z];
       const topY = rowTopY.get(z);
       if (topY !== undefined) northSeenY = topY;
@@ -366,9 +374,9 @@ export function buildInclineBlocks(
   const expectedShade = buildMode === BuildMode.InclineUp ? Shade.Dark : Shade.Light;
   const startY = buildMode === BuildMode.InclineUp ? 63 : 64;
 
-  for (let x = 0; x < MAP_SIZE; ++x) {
+  for (let x = 0; x < colorGrid.length; ++x) {
     let y = startY;
-    for (let z = 0; z < MAP_SIZE; ++z) {
+    for (let z = 0; z < colorGrid[0].length; ++z) {
       const color = colorGrid[x][z];
       if (isTransparentColor(color)) {
         if (includeTransparentBlocks) {
@@ -407,15 +415,15 @@ export function addStaircaseWaterConvenienceFillers(
   for (const block of blocks) if (block.y > overallMaxY) overallMaxY = block.y;
 
   const columns = groupBlocksByColumn(blocks);
-  for (let x = 0; x < MAP_SIZE; ++x) {
+  for (let x = 0; x < colorGrid.length; ++x) {
     const colBlocks = columns[x];
-    if (colBlocks.length === 0) continue;
+    if (!colBlocks?.length) continue;
     const { rowBlocks, rowMinY, rowMaxY, rowPresent } = buildColumnBlockRows(colBlocks);
     const pixelInfo = getCachedColumnPixelInfo(colorGrid, cache, x);
-    const primaryPresent = new Array<boolean>(MAP_SIZE).fill(false);
-    const waterZ = new Array<boolean>(MAP_SIZE).fill(false);
+    const primaryPresent = new Array<boolean>(colorGrid[0].length).fill(false);
+    const waterZ = new Array<boolean>(colorGrid[0].length).fill(false);
     let hasPrimary = false;
-    for (let z = 0; z < MAP_SIZE; ++z) {
+    for (let z = 0; z < colorGrid[0].length; ++z) {
       const info = pixelInfo.get(z);
       if (!info) continue;
       hasPrimary = true;
@@ -439,7 +447,7 @@ export function addStaircaseWaterConvenienceFillers(
       }
     };
 
-    for (let waterZPos = 0; waterZPos < MAP_SIZE; ++waterZPos) {
+    for (let waterZPos = 0; waterZPos < colorGrid[0].length; ++waterZPos) {
       if (!waterZ[waterZPos] || !rowPresent[waterZPos + 1]) continue;
 
       const waterInfo = pixelInfo.get(waterZPos);
@@ -451,7 +459,7 @@ export function addStaircaseWaterConvenienceFillers(
       if (waterDepth <= 1 || waterBottom === 0) continue;
 
       let runEndZ = waterZPos;
-      while (runEndZ + 1 < MAP_SIZE) {
+      while (runEndZ + 1 < colorGrid[0].length) {
         const nextInfo = pixelInfo.get(runEndZ + 1);
         if (!nextInfo || nextInfo.isWater) break;
         if (nextInfo.shade !== Shade.Flat && nextInfo.shade !== Shade.Light) break;
@@ -462,7 +470,7 @@ export function addStaircaseWaterConvenienceFillers(
       if (runLength <= 0 || runLength >= waterDepth) continue;
       const anchorZ = runEndZ + 1;
       const anchorInfo = pixelInfo.get(anchorZ);
-      if (anchorZ >= MAP_SIZE || !anchorInfo || !rowPresent[anchorZ + 1]) {
+      if (anchorZ >= colorGrid[0].length || !anchorInfo || !rowPresent[anchorZ + 1]) {
         continue;
       }
 
@@ -471,7 +479,7 @@ export function addStaircaseWaterConvenienceFillers(
 
       const anchorY = anchorIsWater ? rowMinY[anchorZ + 1] : rowMaxY[anchorZ + 1];
       let tailEndZ = anchorZ;
-      while (tailEndZ + 1 < MAP_SIZE && primaryPresent[tailEndZ + 1]) ++tailEndZ;
+      while (tailEndZ + 1 < colorGrid[0].length && primaryPresent[tailEndZ + 1]) ++tailEndZ;
 
       const liftWaterDelta = anchorY - waterBottom;
       const canLiftWater =
@@ -527,8 +535,8 @@ export function buildBelowPlatformWaterBlocks(
   const removedIndexes = new Set<number>();
   const loweredWaterBlocks: ShapeBlock[] = [];
 
-  for (let x = 0; x < MAP_SIZE; ++x) {
-    for (let z = 0; z < MAP_SIZE; ++z) {
+  for (let x = 0; x < colorGrid.length; ++x) {
+    for (let z = 0; z < colorGrid[0].length; ++z) {
       const color = colorGrid[x][z];
       if (!isWaterColor(color)) continue;
       const waterDrop = getWaterDrop(waterDrops, color.shade);
@@ -548,7 +556,7 @@ export function buildBelowPlatformWaterBlocks(
   if (removedIndexes.size > 0) {
     const keptBlocks = blocks.filter((_, index) => !removedIndexes.has(index));
     blocks.length = 0;
-    blocks.push(...keptBlocks);
+    for (const block of keptBlocks) blocks.push(block);
   }
 
   return {
@@ -588,7 +596,7 @@ export function applyStaircaseVariantGroupPostProcess<T extends PositionedEntry>
   }
 
   const pixelByColumn = new Map<number, Map<number, PixelInfo>>();
-  for (let x = 0; x < MAP_SIZE; ++x) {
+  for (let x = 0; x < colorGrid.length; ++x) {
     const zInfo = getCachedColumnPixelInfo(colorGrid, cache, x, excludeWater);
     if (zInfo.size > 0) pixelByColumn.set(x, zInfo);
   }
@@ -619,7 +627,7 @@ export function applyStaircaseVariantGroupPostProcess<T extends PositionedEntry>
   const primaryZByColumn = new Map<number, number[]>();
   const segments: GroupSegment[] = [];
 
-  for (let x = 0; x < MAP_SIZE; ++x) {
+  for (let x = 0; x < colorGrid.length; ++x) {
     const primaryInfo = pixelByColumn.get(x);
     const zRows = columnRows.get(x);
     if (!primaryInfo || !zRows) continue;
@@ -714,7 +722,7 @@ export function applyStaircaseVariantGroupPostProcess<T extends PositionedEntry>
         const left = columnRows.get(row.x - 1)?.get(row.z);
         if (left) row.neighbors.push(left);
       }
-      if (row.x < MAP_SIZE - 1) {
+      if (row.x < colorGrid.length - 1) {
         const right = columnRows.get(row.x + 1)?.get(row.z);
         if (right) row.neighbors.push(right);
       }
@@ -874,11 +882,11 @@ export function applyStaircaseVariantGroupPostProcess<T extends PositionedEntry>
 // Callers:
 // - src/lib/shapeGeneration.ts
 export function getStaircaseClassicColumnOffsets<T extends PositionedEntry>(blocks: T[]): number[] {
-  const offsets = new Array<number>(MAP_SIZE).fill(0);
   const columns = groupBlocksByColumn(blocks);
-  for (let x = 0; x < MAP_SIZE; ++x) {
+  const offsets = new Array<number>(columns.length).fill(0);
+  for (let x = 0; x < columns.length; ++x) {
     const colBlocks = columns[x];
-    if (colBlocks.length === 0) continue;
+    if (!colBlocks?.length) continue;
     let minY = Infinity;
     for (const block of colBlocks) if (block.y < minY) minY = block.y;
     offsets[x] = -minY;
@@ -889,11 +897,11 @@ export function getStaircaseClassicColumnOffsets<T extends PositionedEntry>(bloc
 // Callers:
 // - src/lib/shapeGeneration.ts
 export function getStaircaseSouthlineColumnOffsets(blocks: ShapeBlock[], topAlignedWater: boolean): number[] {
-  const offsets = new Array<number>(MAP_SIZE).fill(0);
   const columns = groupBlocksByColumn(blocks);
-  for (let x = 0; x < MAP_SIZE; ++x) {
+  const offsets = new Array<number>(columns.length).fill(0);
+  for (let x = 0; x < columns.length; ++x) {
     const colBlocks = columns[x];
-    if (colBlocks.length === 0) continue;
+    if (!colBlocks?.length) continue;
     const { rowBlocks, rowMinY, rowMaxY, zValues } = buildColumnBlockRows(colBlocks);
     let maxZ = -Infinity;
     for (const z of zValues) if (z > maxZ) maxZ = z;
@@ -925,15 +933,15 @@ export function applyStaircaseVariantValley<T extends PositionedEntry>(
 ) {
   const minimumWaterBottom = 0;
   const columns = groupBlocksByColumn(blocks);
-  for (let x = 0; x < MAP_SIZE; ++x) {
+  for (let x = 0; x < colorGrid.length; ++x) {
     const colBlocks = columns[x];
-    if (colBlocks.length === 0) continue;
+    if (!colBlocks?.length) continue;
     const pixelShade = getCachedColumnPixelInfo(colorGrid, cache, x, excludeWater);
     const { rowBlocks, rowMinY, rowMaxY, zValues } = buildColumnBlockRows(colBlocks);
-    const waterZ = new Array<boolean>(MAP_SIZE).fill(false);
-    const primaryPresent = new Array<boolean>(MAP_SIZE).fill(false);
-    const currentMaxY = new Array<number>(MAP_SIZE).fill(0);
-    const deltaApplied = new Array<number>(MAP_SIZE).fill(0);
+    const waterZ = new Array<boolean>(colorGrid[0].length).fill(false);
+    const primaryPresent = new Array<boolean>(colorGrid[0].length).fill(false);
+    const currentMaxY = new Array<number>(colorGrid[0].length).fill(0);
+    const deltaApplied = new Array<number>(colorGrid[0].length).fill(0);
 
     interface ValleySegment {
       zStart: number;
@@ -944,7 +952,7 @@ export function applyStaircaseVariantValley<T extends PositionedEntry>(
       waterDepth?: number;
     }
 
-    for (let z = 0; z < MAP_SIZE; ++z) {
+    for (let z = 0; z < colorGrid[0].length; ++z) {
       const info = pixelShade.get(z);
       if (!info) continue;
       primaryPresent[z] = true;
@@ -952,13 +960,13 @@ export function applyStaircaseVariantValley<T extends PositionedEntry>(
       currentMaxY[z] = rowMaxY[z + 1];
     }
 
-    const processed = new Array<boolean>(MAP_SIZE).fill(false);
+    const processed = new Array<boolean>(colorGrid[0].length).fill(false);
     const segments: ValleySegment[] = [];
-    for (let startZ = 0; startZ < MAP_SIZE; ++startZ) {
+    for (let startZ = 0; startZ < colorGrid[0].length; ++startZ) {
       if (!primaryPresent[startZ] || waterZ[startZ] || processed[startZ]) continue;
       const topY = rowMaxY[startZ + 1];
       let endZ = startZ;
-      while (endZ + 1 < MAP_SIZE && primaryPresent[endZ + 1] && !waterZ[endZ + 1] && !processed[endZ + 1] && rowMaxY[endZ + 2] === topY) ++endZ;
+      while (endZ + 1 < colorGrid[0].length && primaryPresent[endZ + 1] && !waterZ[endZ + 1] && !processed[endZ + 1] && rowMaxY[endZ + 2] === topY) ++endZ;
 
       let zStart = startZ;
       let waterZPos: number | undefined;
@@ -974,7 +982,7 @@ export function applyStaircaseVariantValley<T extends PositionedEntry>(
       segments.push({ zStart, zEnd: endZ, topY, firstNonWaterZ: startZ, waterZPos, waterDepth });
     }
 
-    for (let z = 0; z < MAP_SIZE; ++z) {
+    for (let z = 0; z < colorGrid[0].length; ++z) {
       if (!waterZ[z] || processed[z]) continue;
       processed[z] = true;
       segments.push({
@@ -996,7 +1004,7 @@ export function applyStaircaseVariantValley<T extends PositionedEntry>(
       if (!southInfo || southInfo.isWater || southInfo.shade === Shade.Light) {
         targetTopY = 0;
       } else {
-        const southY = southZ < MAP_SIZE && primaryPresent[southZ] ? currentMaxY[southZ] : undefined;
+        const southY = southZ < colorGrid[0].length && primaryPresent[southZ] ? currentMaxY[southZ] : undefined;
         targetTopY = southY !== undefined ? southY + 1 : 0;
       }
 
@@ -1023,7 +1031,7 @@ export function applyStaircaseVariantValley<T extends PositionedEntry>(
         if (segment.zStart === segment.zEnd) {
           const southShade = pixelShade.get(southZ);
           if (southShade && southShade.shade === Shade.Dark && waterBottomAfter !== minimumWaterBottom) {
-            const southY = southZ < MAP_SIZE && primaryPresent[southZ] ? currentMaxY[southZ] : undefined;
+            const southY = southZ < colorGrid[0].length && primaryPresent[southZ] ? currentMaxY[southZ] : undefined;
             if (southY !== undefined) targetTopY = southY + (segment.waterDepth - 1);
           }
         }
@@ -1043,10 +1051,10 @@ export function applyStaircaseVariantValley<T extends PositionedEntry>(
     }
 
     for (const z of zValues) {
-      if (z >= 0 && z < MAP_SIZE && primaryPresent[z]) continue;
+      if (z >= 0 && z < colorGrid[0].length && primaryPresent[z]) continue;
       const supportedZ = z + 1;
       const fillerRowBlocks = rowBlocks[z + 1]!;
-      if (supportedZ >= 0 && supportedZ < MAP_SIZE && primaryPresent[supportedZ]) {
+      if (supportedZ >= 0 && supportedZ < colorGrid[0].length && primaryPresent[supportedZ]) {
         const delta = deltaApplied[supportedZ];
         if (delta !== 0) for (const block of fillerRowBlocks) block.y += delta;
       } else {
@@ -1070,12 +1078,12 @@ export function applyStaircaseVariantParty<T extends PositionedEntry>(
   const seedBase = (42 ^ paletteSeed) >>> 0;
 
   // Reuse per-column heights; undefined distinguishes missing rows from height zero.
-  const origMaxY = Array<number | undefined>(MAP_SIZE);
-  const depthByZ = Array<number | undefined>(MAP_SIZE);
-  const prefTopY = Array<number | undefined>(MAP_SIZE);
-  const minFeas = Array<number | undefined>(MAP_SIZE);
-  const maxFeas = Array<number | undefined>(MAP_SIZE);
-  const assignedTopY = Array<number | undefined>(MAP_SIZE);
+  const origMaxY = Array<number | undefined>(colorGrid[0].length);
+  const depthByZ = Array<number | undefined>(colorGrid[0].length);
+  const prefTopY = Array<number | undefined>(colorGrid[0].length);
+  const minFeas = Array<number | undefined>(colorGrid[0].length);
+  const maxFeas = Array<number | undefined>(colorGrid[0].length);
+  const assignedTopY = Array<number | undefined>(colorGrid[0].length);
   const columns = groupBlocksByColumn(blocks);
   // Difference constraints on a line: rising/equal edges propagate south, falling/equal edges north.
   // Two passes give the least feasible top heights.
@@ -1103,9 +1111,9 @@ export function applyStaircaseVariantParty<T extends PositionedEntry>(
       }
     }
   }
-  for (let x = 0; x < MAP_SIZE; ++x) {
+  for (let x = 0; x < colorGrid.length; ++x) {
     const colBlocks = columns[x];
-    if (colBlocks.length === 0) continue;
+    if (!colBlocks?.length) continue;
     const rand = mulberry32((x * 7919 + seedBase) >>> 0);
     const randomInt = (lo: number, hi: number) => (hi <= lo ? lo : lo + Math.floor(rand() * (hi - lo + 1)));
     const sampleUniqueSorted = (lo: number, hi: number, count: number): number[] => {
@@ -1160,7 +1168,7 @@ export function applyStaircaseVariantParty<T extends PositionedEntry>(
         const y = topY[z];
         if (y === undefined || y < lowerBound(z) || y > upperBound(z)) return false;
       }
-      for (let northZ = 0; northZ < MAP_SIZE - 1; ++northZ) {
+      for (let northZ = 0; northZ < colorGrid[0].length - 1; ++northZ) {
         const rel = edgeRel(northZ);
         if (rel === null) continue;
         const southZ = northZ + 1;
@@ -1190,7 +1198,7 @@ export function applyStaircaseVariantParty<T extends PositionedEntry>(
       segDir = null;
     };
 
-    for (let z = 0; z < MAP_SIZE; ++z) {
+    for (let z = 0; z < colorGrid[0].length; ++z) {
       if (!hasPrimary(z)) {
         flush(prevZ);
         prevZ = null;
@@ -1276,7 +1284,7 @@ export function applyStaircaseVariantParty<T extends PositionedEntry>(
       maxFeas[z] = upperBound(z);
     }
 
-    for (let northZ = MAP_SIZE - 2; northZ >= 0; --northZ) {
+    for (let northZ = colorGrid[0].length - 2; northZ >= 0; --northZ) {
       if (!hasPrimary(northZ)) continue;
       let lo = minFeas[northZ] ?? lowerBound(northZ);
       let hi = maxFeas[northZ] ?? upperBound(northZ);
@@ -1305,7 +1313,7 @@ export function applyStaircaseVariantParty<T extends PositionedEntry>(
     }
 
     assignedTopY.fill(undefined);
-    for (let z = 0; z < MAP_SIZE; ++z) {
+    for (let z = 0; z < colorGrid[0].length; ++z) {
       if (!hasPrimary(z)) continue;
       let lo = minFeas[z] ?? lowerBound(z);
       let hi = maxFeas[z] ?? upperBound(z);
@@ -1372,7 +1380,7 @@ export function applyStaircaseVariantParty<T extends PositionedEntry>(
 
     if (!isColumnValid(assignedTopY)) {
       assignedTopY.fill(undefined);
-      for (let z = 0; z < MAP_SIZE; ++z) {
+      for (let z = 0; z < colorGrid[0].length; ++z) {
         if (!hasPrimary(z)) continue;
         let lo = minFeas[z] ?? lowerBound(z);
         let hi = maxFeas[z] ?? upperBound(z);

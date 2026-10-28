@@ -109,6 +109,8 @@ export interface ShapePart {
   suppressStepIndex?: number;
   cells: Map<ShapeCoordKey, ShapeCell>;
   bounds: {
+    // Omitted for ordinary tiles; joined maps can extend east of column 127.
+    maxX?: number;
     minY: number;
     maxY: number;
     minZ: number;

@@ -48,6 +48,7 @@ interface ExportOptions extends ColorBlockSelections {
   applySupportFloorYs: boolean;
   collapseDuplicatePaletteStates?: boolean;
   forceXZ128?: boolean;
+  footprint?: { width: number; depth: number };
   forceZ129?: boolean;
   xColumnRange?: [number, number];
   phaseRange?: [number, number];
@@ -213,7 +214,7 @@ interface NbtExportEntry {
 
 type ExportBoundsOptions = Pick<
   ExportOptions,
-  "buildMode" | "suppressStepDirection" | "markSuppressLoadSpotsInSchematic" | "crubTech" | "forceXZ128" | "forceZ129"
+  "buildMode" | "suppressStepDirection" | "markSuppressLoadSpotsInSchematic" | "crubTech" | "forceXZ128" | "forceZ129" | "footprint"
 >;
 
 function hasCrubTechPauseMarkers(options: ExportBoundsOptions): boolean {
@@ -245,10 +246,10 @@ function validateExportHorizontalBounds(
     loadMarkerDistance > 0 &&
     (direction === SuppressStepDirection.NorthToSouth || direction === SuppressStepDirection.SouthToNorth);
   const minExpectedX = extendsX ? -loadMarkerDistance : 0;
-  const maxExpectedX = extendsX ? MAP_SIZE - 1 + loadMarkerDistance : MAP_SIZE - 1;
+  const maxExpectedX = (options.footprint?.width ?? MAP_SIZE) - 1 + (extendsX ? loadMarkerDistance : 0);
   const minExpectedZ = extendsZ ? -loadMarkerDistance : -1;
   const maxExpectedZ = Math.max(
-    extendsZ ? MAP_SIZE - 1 + loadMarkerDistance : MAP_SIZE - 1,
+    (options.footprint?.depth ?? MAP_SIZE) - 1 + (extendsZ ? loadMarkerDistance : 0),
     hasCrubTechPauseMarkers(options) ? MAP_SIZE : MAP_SIZE - 1,
   );
 
@@ -266,7 +267,7 @@ function getWaterColumnTopY(part: ShapePart): Map<number, number> {
   for (const [coord, cell] of part.cells) {
     if (!isShapeColorCell(cell) || cell.isCustom || cell.id !== WATER_BASE_INDEX) continue;
     const [x, y, z] = parseShapeCoordKey(coord);
-    const columnKey = z * MAP_SIZE + x;
+    const columnKey = toShapeCoordKey(x, 0, z);
     const currentTopY = topYByColumn.get(columnKey);
     if (currentTopY === undefined || y > currentTopY) topYByColumn.set(columnKey, y);
   }
@@ -287,7 +288,7 @@ function resolveExportShapeColorBlockName(
   if (!blockName) return null;
   if (color.isCustom || color.id !== WATER_BASE_INDEX) return blockName;
 
-  const waterTopY = waterTopYByColumn.get(z * MAP_SIZE + x);
+  const waterTopY = waterTopYByColumn.get(toShapeCoordKey(x, 0, z));
   if (waterTopY === undefined || y >= waterTopY) return blockName;
 
   const blockBaseName = blockName.split("[", 1)[0];
@@ -372,8 +373,9 @@ function getWestEastSlope(options: ExportOptions): ((x: number) => number) | nul
   if (rise === 0) return null;
   const rawRun = Number.isFinite(options.westEastSlope.run) ? Math.trunc(options.westEastSlope.run) : 1;
   const run = Math.max(1, Math.min(MAP_SIZE - 1, rawRun));
+  const width = options.footprint?.width ?? MAP_SIZE;
   // Positive rise follows increasing X, which is west-to-east in the map preview/export grid.
-  return x => x < 0 || x >= MAP_SIZE ? 0 : Math.floor(x / run) * rise;
+  return x => x < 0 || x >= width ? 0 : Math.floor(x / run) * rise;
 }
 
 function applyWestEastSlope(blocks: PaletteSourceBlock[], options: ExportOptions): void {
@@ -390,9 +392,9 @@ function normalizeAndMeasure<T extends { x: number; y: number; z: number }>(
   const forceZ129 = crubTechForcesBounds || options.forceZ129 === true;
   if (blocks.length === 0) {
     return {
-      sizeX: MAP_SIZE,
+      sizeX: options.footprint?.width ?? MAP_SIZE,
       sizeY: 1,
-      sizeZ: forceZ129 ? MAP_SIZE + 1 : MAP_SIZE,
+      sizeZ: (options.footprint?.depth ?? MAP_SIZE) + (forceZ129 ? 1 : 0),
     };
   }
 
@@ -412,9 +414,9 @@ function normalizeAndMeasure<T extends { x: number; y: number; z: number }>(
   }
   validateExportHorizontalBounds(minX, maxX, minZ, maxZ, options);
   const normalizedMinX = forceXZ128 ? Math.min(minX, 0) : minX;
-  const normalizedMaxX = forceXZ128 ? Math.max(maxX, MAP_SIZE - 1) : maxX;
+  const normalizedMaxX = forceXZ128 ? Math.max(maxX, (options.footprint?.width ?? MAP_SIZE) - 1) : maxX;
   const normalizedMinZ = forceXZ128 || forceZ129 ? Math.min(minZ, forceZ129 ? -1 : 0) : minZ;
-  const normalizedMaxZ = forceXZ128 || forceZ129 ? Math.max(maxZ, MAP_SIZE - 1) : maxZ;
+  const normalizedMaxZ = forceXZ128 || forceZ129 ? Math.max(maxZ, (options.footprint?.depth ?? MAP_SIZE) - 1) : maxZ;
   const xShift = -normalizedMinX;
   const zShift = -normalizedMinZ;
 

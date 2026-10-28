@@ -53,7 +53,7 @@ export type FillerCandidate = PositionedEntry & { roles: FillerRole[] };
 const COLUMN_COORD_Z_OFFSET = 256;
 // Callers:
 // - src/lib/shapeGeneration.ts
-export const COLUMN_COORD_Z_SIZE = 512;
+export const COLUMN_COORD_Z_SIZE = 65536;
 
 // Callers:
 // - src/lib/shapeBlocksStaircase.ts
@@ -82,7 +82,7 @@ export function getCachedColumnPixelInfo(
   const cached = targetCache.get(x);
   if (cached) return cached;
   const info = new Map<number, { shade: number; isWater: boolean }>();
-  for (let z = 0; z < MAP_SIZE; ++z) {
+  for (let z = 0; z < colorGrid[0].length; ++z) {
     const color = colorGrid[x][z];
     if (isTransparentColor(color)) continue;
     if (excludeWater && isWaterColor(color)) continue;
@@ -95,7 +95,9 @@ export function getCachedColumnPixelInfo(
 // Callers:
 // - src/lib/shapeBlocksStaircase.ts
 export function groupBlocksByColumn<T extends PositionedEntry>(blocks: T[]): T[][] {
-  const columns = Array.from({ length: MAP_SIZE }, () => [] as T[]);
+  let width = MAP_SIZE;
+  for (const block of blocks) width = Math.max(width, block.x + 1);
+  const columns = Array.from({ length: width }, () => [] as T[]);
   for (const block of blocks) columns[block.x].push(block);
   return columns;
 }
@@ -111,10 +113,12 @@ interface ColumnBlockRows<T extends PositionedEntry> {
 // Callers:
 // - src/lib/shapeBlocksStaircase.ts
 export function buildColumnBlockRows<T extends PositionedEntry>(colBlocks: T[]): ColumnBlockRows<T> {
-  const rowBlocks = new Array<T[] | undefined>(MAP_SIZE + 1);
-  const rowMinY = new Array<number>(MAP_SIZE + 1).fill(Infinity);
-  const rowMaxY = new Array<number>(MAP_SIZE + 1).fill(-Infinity);
-  const rowPresent = new Array<boolean>(MAP_SIZE + 1).fill(false);
+  let depth = MAP_SIZE;
+  for (const block of colBlocks) depth = Math.max(depth, block.z + 1);
+  const rowBlocks = new Array<T[] | undefined>(depth + 1);
+  const rowMinY = new Array<number>(depth + 1).fill(Infinity);
+  const rowMaxY = new Array<number>(depth + 1).fill(-Infinity);
+  const rowPresent = new Array<boolean>(depth + 1).fill(false);
   const zValues: number[] = [];
 
   for (const block of colBlocks) {

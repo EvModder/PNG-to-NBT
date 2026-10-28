@@ -9,6 +9,7 @@ import {
   buildModeUsesLayerGap,
   buildModeUsesWorldMinYGeometry,
   isSuppressStepsBuildMode,
+  isSuppressBuildMode,
   buildModeUsesPaletteSeed,
   isStaircaseBuildMode,
 } from "@/utils/conversion";
@@ -202,6 +203,7 @@ function getGeneratedShapeSignatureId(shape: GeneratedShape): GeneratedShapeSign
     for (const coord of coords) {
       const cell = part.cells.get(coord)!;
       mixUint32(state, coord);
+      mixUint32(state, Math.floor(coord / 0x100000000));
       if (!Array.isArray(cell)) {
         mixUint32(state, 0);
         mixUint32(state, cell.isCustom ? 1 : 0);
@@ -275,14 +277,19 @@ function buildFillerCandidates(blocks: ShapeBlock[], occupiedExtraBlocks: ShapeB
     }
   }
 
-  const groundedColumns = Array.from({ length: MAP_SIZE }, () => Array<boolean>(MAP_SIZE).fill(false));
+  let width = MAP_SIZE, depth = MAP_SIZE;
+  for (const block of blocks) {
+    width = Math.max(width, block.x + 1);
+    depth = Math.max(depth, block.z + 1);
+  }
+  const groundedColumns = Array.from({ length: width }, () => Array<boolean>(depth).fill(false));
   const sortedTopEntries = [...maxY.entries()].sort((a, b) => {
     // Packed column keys sort by X; within each X, visit Z south-to-north.
     const columnDelta = Math.floor(a[0] / COLUMN_COORD_Z_SIZE) - Math.floor(b[0] / COLUMN_COORD_Z_SIZE);
     return columnDelta || b[0] - a[0];
   });
   const hasGroundedNeighborConnection = (coord: ColumnCoordKey, neighborCoord: ColumnCoordKey, neighborX: number, neighborZ: number) => {
-    if (neighborX < 0 || neighborX >= MAP_SIZE || neighborZ < 0 || neighborZ >= MAP_SIZE || !groundedColumns[neighborX][neighborZ]) return false;
+    if (neighborX < 0 || neighborX >= width || neighborZ < 0 || neighborZ >= depth || !groundedColumns[neighborX][neighborZ]) return false;
     const currentBottom = minY.get(coord);
     const currentTop = maxY.get(coord);
     const neighborBottom = minY.get(neighborCoord);
@@ -355,7 +362,9 @@ function buildFillerCandidates(blocks: ShapeBlock[], occupiedExtraBlocks: ShapeB
   return candidates;
 }
 
-function measureShapeBounds(blocks: ShapeBlock[], loweredWaterBlocks: ShapeBlock[] = []): ShapeBounds {
+function measureShapeBounds(blocks: ShapeBlock[], loweredWaterBlocks: ShapeBlock[] = [], width = MAP_SIZE): ShapeBounds {
+  // Every column is part of the build, so that fillers beside the outermost content are too.
+  const maxX = width - 1;
   let minY = Infinity;
   let maxY = -Infinity;
   let minZ = Infinity;
@@ -371,6 +380,7 @@ function measureShapeBounds(blocks: ShapeBlock[], loweredWaterBlocks: ShapeBlock
   }
 
   return {
+    ...(maxX >= MAP_SIZE ? { maxX } : {}),
     minY: minY === Infinity ? 0 : minY,
     maxY: maxY === -Infinity ? 0 : maxY,
     minZ: minZ === Infinity ? 0 : minZ,
@@ -378,9 +388,9 @@ function measureShapeBounds(blocks: ShapeBlock[], loweredWaterBlocks: ShapeBlock
   };
 }
 
-function assertShapeBlockZRange(blocks: ShapeBlock[]): void {
+function assertShapeBlockZRange(blocks: ShapeBlock[], depth: number): void {
   for (const block of blocks) {
-    if (block.z < -1 || block.z >= MAP_SIZE) {
+    if (block.z < -1 || block.z >= depth) {
       throw new Error(`Generated shape block z out of range: (${block.x}, ${block.y}, ${block.z})`);
     }
   }
@@ -394,10 +404,12 @@ function buildShapePart(
   loweredWaterBlocks: ShapeBlock[] = [],
   suppressedTransparentVsCollisionCount = 0,
   crubTechSupportUpperY?: number,
+  depth = MAP_SIZE,
+  width = MAP_SIZE,
 ): RawShapePart {
-  assertShapeBlockZRange(blocks);
-  assertShapeBlockZRange(loweredWaterBlocks);
-  const bounds = measureShapeBounds(blocks, loweredWaterBlocks);
+  assertShapeBlockZRange(blocks, depth);
+  assertShapeBlockZRange(loweredWaterBlocks, depth);
+  const bounds = measureShapeBounds(blocks, loweredWaterBlocks, width);
   const effectiveSupportFloorYs = supportFloorYs ?? new Set<number>([bounds.minY - 1]);
   const fillerCandidates = includeDefaultFillerCandidates
     ? [...buildFillerCandidates(blocks, loweredWaterBlocks), ...extraFillerCandidates]
@@ -888,7 +900,7 @@ function getCachedStaircaseParts(
   return getCachedRawParts(cache, keyId, () => {
     if (buildMode === BuildMode.InclineUp || buildMode === BuildMode.InclineDown) {
       const blocks = buildInclineBlocks(colorGrid, buildMode, includeTransparentBlocks);
-      return [buildShapePart(blocks)];
+      return [buildShapePart(blocks, [], true, undefined, [], 0, undefined, colorGrid[0].length, colorGrid.length)];
     }
 
     // Party keeps its heights free, and water below a platform is the lowest part of a build.
@@ -949,19 +961,19 @@ function getCachedStaircaseParts(
           paletteSeed,
           loweredWaterBlocks,
         );
-        blocks.push(...transparentResult.blocks);
+        for (const block of transparentResult.blocks) blocks.push(block);
         suppressedTransparentVsCollisionCount = transparentResult.suppressedTransparentVsCollisionCount;
       }
-      return [buildShapePart(blocks, [], true, supportFloorYs, loweredWaterBlocks, suppressedTransparentVsCollisionCount)];
+      return [buildShapePart(blocks, [], true, supportFloorYs, loweredWaterBlocks, suppressedTransparentVsCollisionCount, undefined, colorGrid[0].length, colorGrid.length)];
     }
     let suppressedTransparentVsCollisionCount = 0;
     if (includeTransparentBlocks) {
       const transparentResult = buildTransparentStaircaseBlocks(colorGrid, blocks, transparentPlacementMode, paletteSeed);
-      blocks.push(...transparentResult.blocks);
+      for (const block of transparentResult.blocks) blocks.push(block);
       suppressedTransparentVsCollisionCount = transparentResult.suppressedTransparentVsCollisionCount;
     }
     return [{
-      ...buildShapePart(blocks, waterConvenienceFillerCandidates, true, undefined, [], suppressedTransparentVsCollisionCount),
+      ...buildShapePart(blocks, waterConvenienceFillerCandidates, true, undefined, [], suppressedTransparentVsCollisionCount, undefined, colorGrid[0].length, colorGrid.length),
       worldMinY: worldMinY && Object.values(worldMinY).some(Boolean) ? worldMinY : undefined,
       atWorldMinY,
       regroupsAtWorldMinY,
@@ -1124,7 +1136,7 @@ function addEnvironmentalBlocks(part: RawShapePart, palette: NonNullable<ReturnT
   return {
     ...part, blocks,
     // Assumed platforms are not part of the printing height, just as for ordinary supports.
-    bounds: measureShapeBounds(blocks.filter(block => !part.supportFloorYs.has(block.y)), part.loweredWaterBlocks),
+    bounds: measureShapeBounds(blocks.filter(block => !part.supportFloorYs.has(block.y)), part.loweredWaterBlocks, (part.bounds.maxX ?? MAP_SIZE - 1) + 1),
   };
 }
 
@@ -1258,6 +1270,13 @@ export function generateShapeMap(
     selectedStepDirection: SuppressStepDirection;
   },
 ): Partial<Record<BuildMode, GeneratedShape>> {
+  const width = colorGrid.length, depth = colorGrid[0]?.length ?? 0;
+  if (width < 1 || depth < 1 || width > 4096 || depth > 4096 || colorGrid.some(column => column.length !== depth)) {
+    throw new RangeError("Expected a rectangular color grid, at most 4096 blocks per side");
+  }
+  if (options.selectedMode && isSuppressBuildMode(options.selectedMode) && (width !== MAP_SIZE || depth !== MAP_SIZE)) {
+    throw new RangeError("Suppression requires a single 128x128 tile");
+  }
   const mixSteps = options.mixSteps ?? false;
   const mixedStepMaxHeight = options.mixedStepMaxHeight ?? 0;
   if (!Number.isInteger(mixedStepMaxHeight) || mixedStepMaxHeight < 0 || mixedStepMaxHeight > 10) {
