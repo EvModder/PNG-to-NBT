@@ -16,6 +16,7 @@
  * - src/components/PanelColorBlockTable.tsx
  * - src/components/PanelCustomColors.tsx
  * - src/components/PreviewCanvas.tsx
+ * - src/components/PreviewMapHash.tsx
  * - src/lib/codecColorGrid.ts
  * - src/lib/colorGridAnalysis.ts
  * - src/lib/colorGridParsing.ts
@@ -45,6 +46,7 @@ import { Shade, type ColorGrid, type ColorRef, type ColorRgb, type ShadedColorRe
 // - src/Index.tsx
 // - src/api/generateTile.ts
 // - src/components/PreviewCanvas.tsx
+// - src/components/PreviewMapHash.tsx
 // - src/lib/codecColorGrid.ts
 // - src/lib/colorGridAnalysis.ts
 // - src/lib/colorGridParsing.ts

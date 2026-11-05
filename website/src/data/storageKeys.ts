@@ -56,6 +56,7 @@ export const STORAGE_KEYS = {
   columnOrder: "mapart_column_order",
   showTransparentRow: "mapart_secret_show_transparent_row",
   showExcludedBlocks: "mapart_secret_show_excluded_blocks",
+  showMapArtHash: "mapart_secret_show_map_art_hash",
   collapseDuplicateNbtPaletteStates: "mapart_secret_collapse_duplicate_nbt_palette_states",
   forceXZ128: "mapart_secret_force_xz128",
   forceZ129: "mapart_secret_force_z129",

@@ -28,6 +28,8 @@ type SecretsSettingsDialogProps = {
   showTransparentRow: boolean;
   setShowTransparentRow: Dispatch<SetStateAction<boolean>>;
   showTransparentRowDisabled?: boolean;
+  showMapArtHash: boolean;
+  setShowMapArtHash: Dispatch<SetStateAction<boolean>>;
   showExcludedBlocks: boolean;
   setShowExcludedBlocks: Dispatch<SetStateAction<boolean>>;
   collapseDuplicateNbtPaletteStates: boolean;
@@ -168,6 +170,8 @@ export function SecretsSettingsDialog({
   showTransparentRow,
   setShowTransparentRow,
   showTransparentRowDisabled = false,
+  showMapArtHash,
+  setShowMapArtHash,
   showExcludedBlocks,
   setShowExcludedBlocks,
   collapseDuplicateNbtPaletteStates,
@@ -306,6 +310,12 @@ export function SecretsSettingsDialog({
             label={messages.dialogs.options.belowPlatformWater}
             title={messages.dialogs.options.belowPlatformWaterTooltip}
             disabled={belowPlatformWaterDisabled}
+          />
+          <OptionRow
+            checked={showMapArtHash}
+            onChange={setShowMapArtHash}
+            label={messages.dialogs.options.showMapArtHash}
+            title={messages.dialogs.options.showMapArtHashTooltip}
           />
           <OptionRow
             checked={showAlignmentReminder}

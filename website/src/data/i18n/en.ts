@@ -39,6 +39,7 @@ export const enCatalog = {
     remove: "Remove",
     close: "Close",
     copied: "Copied!",
+    clickToCopy: "Click to copy",
     openSecretsSettings: "Open secret settings",
     toggleThemeAriaLabel: "Toggle theme",
     languageAriaLabel: "Language",
@@ -464,13 +465,14 @@ export const enCatalog = {
   },
   swatches: {
     transparent: "Transparent",
-    shadeTooltip: "{shadeId}: {hex} | Click to copy",
   },
   dialogs: {
     secretSettingsTitle: "Secret Settings",
     options: {
       showTransparentRow: "Show color_id=0 row",
       showTransparentRowTooltip: "Show block choices for transparent map pixels.",
+      showMapArtHash: "Show MapHash",
+      showMapArtHashTooltip: "Show the EvMod MapHash of each selected tile, as a finished, locked map using Minecraft colors.",
       showExcludedBlocks: "Show excluded blocks",
       showExcludedBlocksTooltip: "Show normally hidden block options.",
       collapseDuplicateNbtPaletteStates: "Collapse duplicate NBT palette states",

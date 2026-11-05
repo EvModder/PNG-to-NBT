@@ -125,6 +125,7 @@ export const DEFAULT_MAX_PER_SPLIT = false;
 export const DEFAULT_COLUMN_ORDER: ColumnId[] = ["clr", "id", "name", "block", "options", "required"];
 export const DEFAULT_SHOW_TRANSPARENT_ROW = false;
 export const DEFAULT_SHOW_EXCLUDED_BLOCKS = false;
+export const DEFAULT_SHOW_MAP_ART_HASH = false;
 export const DEFAULT_COLLAPSE_DUPLICATE_NBT_PALETTE_STATES = true;
 export const DEFAULT_FORCE_XZ128 = true;
 export const DEFAULT_FORCE_Z129 = false;

@@ -5,7 +5,8 @@
  * Callers:
  * - src/Index.tsx
  */
-import { Fragment, useLayoutEffect, useRef, useState, type MouseEvent, type MutableRefObject, type ReactNode, type RefObject } from "react";
+import { Fragment, lazy, Suspense, useLayoutEffect, useRef, useState, type MouseEvent, type MutableRefObject, type ReactNode, type RefObject } from "react";
+import type { ColorGrid } from "@/types/color";
 import { SupportMode } from "@/types/ui";
 import { Trash2 } from "lucide-react";
 import type { InvalidDimensionsStrategy, InvalidColorsPalette } from "@/data/defaultSettings";
@@ -21,6 +22,11 @@ import {
   PANEL_TITLE_TEXT_CLASS,
   PREVIEW_WARNING_FRAME_CLASS,
 } from "@/data/uiClasses";
+
+const PreviewMapHash = lazy(() => import("./PreviewMapHash"));
+// The hash and an invisible same-length stand-in share one grid cell,
+// so the row keeps its height while the hash loads or is unavailable (several tiles, custom colors).
+const MAP_HASH_ROW_CLASS = "flex min-w-0 items-baseline gap-1 overflow-x-auto whitespace-nowrap font-mono text-[11px] tracking-tight [grid-area:1/1]";
 
 type PlacementWarningKind = Parameters<typeof messages.preview.placementWarning>[0];
 
@@ -48,6 +54,11 @@ type PanelImagePreviewProps = {
   previewPixelReplacements: readonly PreviewPixelReplacement[];
   previewVisiblePixelMask: PreviewPixelMask | null;
   imageName: string;
+  // Keeps the MapHash row's space whenever MapHash is enabled for the shown image.
+  reserveMapHash: boolean;
+  // Selected tiles, or all tiles, in row order.
+  hashGrids: readonly ColorGrid[] | null;
+  onCopyHash: (hash: string, position: { x: number; y: number }) => void;
   handleFile: (file: File) => void;
   canCopyImageShareUrl: boolean;
   copyImageShareUrl: () => Promise<void>;
@@ -318,6 +329,9 @@ export function PanelImagePreview({
   previewPixelReplacements,
   previewVisiblePixelMask,
   imageName,
+  reserveMapHash,
+  hashGrids,
+  onCopyHash,
   handleFile,
   canCopyImageShareUrl,
   copyImageShareUrl,
@@ -585,6 +599,13 @@ export function PanelImagePreview({
           )}
         </div>
       </div>
+
+      {reserveMapHash && <div className="mt-2 grid">
+        <div aria-hidden="true" className={`invisible ${MAP_HASH_ROW_CLASS}`}>
+          <span>{messages.preview.mapArtHashLabel}:</span><span>00000000-0000-0000-0000-000000000000</span>
+        </div>
+        {hashGrids && <Suspense fallback={null}><PreviewMapHash grids={hashGrids} onCopy={onCopyHash} className={MAP_HASH_ROW_CLASS} /></Suspense>}
+      </div>}
 
       {paletteNoticeGroups.map((group, groupIndex) => (
         <div

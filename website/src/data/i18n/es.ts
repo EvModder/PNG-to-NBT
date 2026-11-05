@@ -30,6 +30,7 @@ export const esCatalog = {
     remove: "Quitar",
     close: "Cerrar",
     copied: "¡Copiado!",
+    clickToCopy: "Haz clic para copiar",
     openSecretsSettings: "Abrir configuración secreta",
     toggleThemeAriaLabel: "Cambiar tema",
     languageAriaLabel: "Idioma",
@@ -457,13 +458,14 @@ export const esCatalog = {
   },
   swatches: {
     transparent: "Transparente",
-    shadeTooltip: "{shadeId}: {hex} | Haz clic para copiar",
   },
   dialogs: {
     secretSettingsTitle: "Configuración secreta",
     options: {
       showTransparentRow: "Mostrar fila color_id=0",
       showTransparentRowTooltip: "Mostrar opciones de bloques para los píxeles transparentes del mapa.",
+      showMapArtHash: "Mostrar MapHash",
+      showMapArtHashTooltip: "Mostrar el MapHash de EvMod de cada mapa seleccionado, como mapa terminado y bloqueado con colores de Minecraft.",
       showExcludedBlocks: "Mostrar bloques excluidos",
       showExcludedBlocksTooltip: "Mostrar opciones de bloques normalmente ocultas.",
       collapseDuplicateNbtPaletteStates: "Colapsar estados duplicados de la paleta NBT",

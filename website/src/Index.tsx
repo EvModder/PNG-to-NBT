@@ -49,6 +49,7 @@ import {
   DEFAULT_COLUMN_ORDER,
   DEFAULT_SHOW_TRANSPARENT_ROW,
   DEFAULT_SHOW_EXCLUDED_BLOCKS,
+  DEFAULT_SHOW_MAP_ART_HASH,
   DEFAULT_COLLAPSE_DUPLICATE_NBT_PALETTE_STATES,
   DEFAULT_FORCE_XZ128,
   DEFAULT_FORCE_Z129,
@@ -666,6 +667,7 @@ const Index = () => {
   const [columnOrder, setColumnOrder] = useState<ColumnId[]>(() => loadCached(LS_KEYS.columnOrder, DEFAULT_COLUMN_ORDER));
   const [showTransparentRow, setShowTransparentRow] = useState(() => loadCached(LS_KEYS.showTransparentRow, DEFAULT_SHOW_TRANSPARENT_ROW));
   const [showExcludedBlocks, setShowExcludedBlocks] = useState(() => loadCached(LS_KEYS.showExcludedBlocks, DEFAULT_SHOW_EXCLUDED_BLOCKS));
+  const [showMapArtHash, setShowMapArtHash] = useState(() => loadCached(LS_KEYS.showMapArtHash, DEFAULT_SHOW_MAP_ART_HASH));
   const [collapseDuplicateNbtPaletteStates, setCollapseDuplicateNbtPaletteStates] = useState(() => loadCached(
     LS_KEYS.collapseDuplicateNbtPaletteStates,
     DEFAULT_COLLAPSE_DUPLICATE_NBT_PALETTE_STATES,
@@ -797,7 +799,7 @@ const Index = () => {
     window.addEventListener("keydown", openSecrets);
     return () => window.removeEventListener("keydown", openSecrets);
   }, []);
-  const [copiedColor, setCopiedColor] = useState<{ x: number; y: number } | null>(null);
+  const [copyPosition, setCopyPosition] = useState<{ x: number; y: number } | null>(null);
   const [colRangeEnabled, setColRangeEnabled] = useState(false);
   const [colStart, setColStart] = useState(0);
   const [colEnd, setColEnd] = useState(127);
@@ -1058,6 +1060,7 @@ const Index = () => {
       [LS_KEYS.columnOrder]: columnOrder,
       [LS_KEYS.showTransparentRow]: showTransparentRow,
       [LS_KEYS.showExcludedBlocks]: showExcludedBlocks,
+      [LS_KEYS.showMapArtHash]: showMapArtHash,
       [LS_KEYS.collapseDuplicateNbtPaletteStates]: collapseDuplicateNbtPaletteStates,
       [LS_KEYS.forceXZ128]: forceXZ128,
       [LS_KEYS.forceZ129]: forceZ129,
@@ -1140,6 +1143,9 @@ const Index = () => {
     [selectedTileIndices, parsedTiles.length],
   );
   const effectiveSelectedTileCount = selectedTileCount === 0 ? tileCount : selectedTileCount;
+  // Row by row, as EvMod's MapHasher lists an image's tiles.
+  const mapHashGrids = useMemo(() => effectiveSelectedTileIndices.toSorted((a, b) => a - b)
+    .map(index => parsedTiles[index]?.colorGrid).filter(grid => !!grid), [effectiveSelectedTileIndices, parsedTiles]);
   const showMaxPerSplitOption = hasMultipleTiles && selectedTileCount !== 1;
   const analysisBusy = isParsingImage || isAnalyzingTiles;
   const previewBusy = analysisBusy || isAnalyzingMaterials;
@@ -2922,15 +2928,18 @@ const Index = () => {
     applyPresetAndCustomColorUpdate(nextPresetBlocks, nextCustomState.customColors, nextCustomState.selectedBlocksCustom, nextFallbacks);
   }, [applyPresetAndCustomColorUpdate, customColors, selectedBlocksCustom, preset.selectedBlocks, preset.blockFallbacks]);
 
+  const copyTextToClipboard = useCallback((text: string, position: { x: number; y: number }) => {
+    navigator.clipboard?.writeText(text).then(() => setCopyPosition(position), console.error);
+  }, []);
   const copyColorToClipboard = useStableHandler((r: number, g: number, b: number, position: { x: number; y: number }) => {
     const hex = `#${[r, g, b].map(c => c.toString(16).padStart(2, "0")).join("")}`;
-    navigator.clipboard.writeText(hex).then(() => setCopiedColor(position), console.error);
+    copyTextToClipboard(hex, position);
   });
   useEffect(() => {
-    if (!copiedColor) return;
-    const timeout = setTimeout(() => setCopiedColor(null), 1500);
+    if (!copyPosition) return;
+    const timeout = setTimeout(() => setCopyPosition(null), 1500);
     return () => clearTimeout(timeout);
-  }, [copiedColor]);
+  }, [copyPosition]);
 
   const handleTileSelection = useCallback((tileIndex: number, modifiers: TileSelectionModifiers) => {
     const additive = modifiers.metaKey || modifiers.ctrlKey;
@@ -3800,12 +3809,12 @@ const Index = () => {
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      {copiedColor && (
+      {copyPosition && (
         <div role="status" className="fixed z-[60] rounded border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-md pointer-events-none whitespace-nowrap"
           style={{
-            left: copiedColor.x,
-            top: copiedColor.y,
-            transform: `translate(${copiedColor.x > window.innerWidth / 2 ? "calc(-100% - 0.75rem)" : "0.75rem"}, ${copiedColor.y < 48 ? "0.75rem" : "calc(-100% - 0.75rem)"})`,
+            left: copyPosition.x,
+            top: copyPosition.y,
+            transform: `translate(${copyPosition.x > window.innerWidth / 2 ? "calc(-100% - 0.75rem)" : "0.75rem"}, ${copyPosition.y < 48 ? "0.75rem" : "calc(-100% - 0.75rem)"})`,
           }}>
           {messages.common.copied}
         </div>
@@ -4050,6 +4059,10 @@ const Index = () => {
               previewPixelReplacements={previewPixelReplacements}
               previewVisiblePixelMask={previewVisiblePixelMask}
               imageName={hideUploadedPreview ? "" : imageName}
+              onCopyHash={copyTextToClipboard}
+              reserveMapHash={showMapArtHash && !!displayImageData}
+              hashGrids={showMapArtHash && imageValid && displayImageData && !isParsingImage && pendingIncomingTileCount === null
+                && mapHashGrids.length ? mapHashGrids : null}
               handleFile={handleFile}
               canCopyImageShareUrl={canCopyImageShareUrl}
               copyImageShareUrl={copyImageShareUrl}
@@ -4132,6 +4145,8 @@ const Index = () => {
         showTransparentRowDisabled={crubTechControlsActive2LayerSettings}
         showExcludedBlocks={showExcludedBlocks}
         setShowExcludedBlocks={setShowExcludedBlocks}
+        showMapArtHash={showMapArtHash}
+        setShowMapArtHash={setShowMapArtHash}
         collapseDuplicateNbtPaletteStates={collapseDuplicateNbtPaletteStates}
         setCollapseDuplicateNbtPaletteStates={setCollapseDuplicateNbtPaletteStates}
         forceXZ128={effectiveForceXZ128}

@@ -23,6 +23,7 @@
  * - src/components/PanelCustomColors.tsx
  * - src/components/PanelImagePreview.tsx
  * - src/components/PresetFallbackDialog.tsx
+ * - src/components/PreviewMapHash.tsx
  * - src/components/SecretsSettingsDialog.tsx
  * - src/components/ToolbarBuildSettings.tsx
  * - src/components/ToolbarFillerSettings.tsx
@@ -271,6 +272,7 @@ export type PaletteNotice =
 // - src/components/PanelCustomColors.tsx
 // - src/components/PanelImagePreview.tsx
 // - src/components/PresetFallbackDialog.tsx
+// - src/components/PreviewMapHash.tsx
 // - src/components/SecretsSettingsDialog.tsx
 // - src/components/ToolbarBuildSettings.tsx
 // - src/components/ToolbarFillerSettings.tsx
@@ -498,6 +500,7 @@ export const messages = {
     supportBlockListCount(count: number): string {
       return formatTemplate(catalog.preview.supportBlockListCount, { count });
     },
+    mapArtHashLabel: "MapHash",
     autoPickSupports: catalog.preview.autoPickSupports,
     disableAutoSupports: catalog.preview.disableAutoSupports,
     autoSupportsEnabled: catalog.preview.autoSupportsEnabled,
@@ -632,10 +635,7 @@ export const messages = {
   swatches: {
     transparent: catalog.swatches.transparent,
     shadeTooltip(hex: string, shade: Shade): string {
-      return formatTemplate(catalog.swatches.shadeTooltip, {
-        hex,
-        shadeId: String(shade),
-      });
+      return `${shade}: ${hex} | ${catalog.common.clickToCopy}`;
     },
   },
   dialogs: catalog.dialogs,

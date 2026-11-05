@@ -11,6 +11,8 @@
  * - src/Index.tsx
  * - src/api/generateTile.ts
  * - src/components/PanelCustomColors.tsx
+ * - src/components/PanelImagePreview.tsx
+ * - src/components/PreviewMapHash.tsx
  * - src/data/i18n/en.ts
  * - src/data/i18n/es.ts
  * - src/data/mapColors.ts
@@ -100,6 +102,8 @@ export interface ShadedColorRef extends ColorRef {
 // Callers:
 // - src/Index.tsx
 // - src/api/generateTile.ts
+// - src/components/PanelImagePreview.tsx
+// - src/components/PreviewMapHash.tsx
 // - src/lib/codecColorGrid.ts
 // - src/lib/colorGridAnalysis.ts
 // - src/lib/colorGridParsing.ts

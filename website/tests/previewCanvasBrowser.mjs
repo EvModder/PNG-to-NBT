@@ -153,6 +153,8 @@ try {
         const ctx = canvas.getContext("2d");
         ctx.fillStyle = "rgb(112,112,112)";
         ctx.fillRect(0, 0, 256, 256);
+        ctx.fillStyle = "rgb(96,96,96)";
+        ctx.fillRect(3, 5, 1, 1);
         localStorage.setItem("mapart_secret_auto_scale_pixel_art", "false");
         return canvas.toDataURL().split(",")[1];
       });
@@ -184,6 +186,12 @@ try {
       await page.getByRole("button", { name: "Tile 1", exact: true }).focus();
       await page.keyboard.press("Space");
       await untilVisible(128 * 128);
+      // EvMod's MapHasher must find these maps: Java UUID.nameUUIDFromBytes, with the locked bit set on the most significant long.
+      const hash = page.getByRole("button", { name: /^Click to copy:/ });
+      await page.getByTitle("Open secret settings").click();
+      await page.getByRole("checkbox", { name: "Show MapHash", exact: true }).check();
+      await page.getByRole("button", { name: "Close", exact: true }).click();
+      await hash.getByText("da76ea42-4dcd-33f3-8bc5-26e148e541db", { exact: true }).waitFor();
       const rect = await canvas.boundingBox();
       // Mouse selection must still use the original full-image coordinate system.
       await canvas.click({ position: { x: rect.width * 0.75, y: rect.height * 0.75 }, modifiers: ["ControlOrMeta"] });
@@ -191,10 +199,11 @@ try {
       await page.getByRole("button", { name: "Tile 1", exact: true }).focus();
       await page.keyboard.press("ControlOrMeta+Space");
       await untilVisible(128 * 128);
+      await hash.getByText("68525226-30cc-3955-be66-6cc099d2488f", { exact: true }).waitFor();
       await page.getByRole("button", { name: "Tile 4", exact: true }).focus();
       await page.keyboard.press("Space");
       await untilVisible(256 * 256);
-      console.log(`${name}: main-page upload, keyboard/mouse tile selection and no-selection reset passed.`);
+      console.log(`${name}: main-page upload, keyboard/mouse tile selection, no-selection reset and MapHash reference values passed.`);
     }
     finally { await browser.close(); }
   }
