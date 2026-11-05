@@ -1,6 +1,8 @@
 /**
  * Public API:
  * - getTileBaseGeometry()
+ * - discoverTileModes()
+ * - resolvePartyVariant()
  * - getTileFinalGeometry()
  *
  * Callers:
@@ -8,7 +10,7 @@
  * - src/lib/tileGeometryJoined.ts
  */
 import { buildModeUsesLayerGap, isSuppressStepsBuildMode } from "@/utils/conversion";
-import { BuildMode, SuppressStepDirection } from "@/types/conversion";
+import { BuildMode, STAIRCASE_PRIORITY, SuppressStepDirection } from "@/types/conversion";
 import { MAP_SIZE, isTransparentColor } from "@/utils/color";
 import { Shade } from "@/types/color";
 import { FlatModeBehavior } from "./colorGridAnalysis";
@@ -135,10 +137,14 @@ function runWorkerRequest(request:
 
 function getTileBaseGeometryCacheKey(tileCacheKey: string, input: TileBaseGeometryWorkerInput): string {
   // The base pass only generates staircase shapes, so layer gap has no effect.
-  const includesParty = !input.northlineOnly;
+  const includesParty = !input.northlineOnly || input.selectedStaircase === BuildMode.StaircaseParty
+    || input.compareModes?.includes(BuildMode.StaircaseParty) || !!input.compactCandidates?.length;
   return [
     tileCacheKey,
     input.northlineOnly ? 1 : 0,
+    input.compareModes?.join(",") ?? "-",
+    input.compactCandidates?.join(",") ?? "",
+    input.selectedStaircase ?? "",
     input.allSameShade ?? "",
     input.hasWater ? 1 : 0,
     input.hasTransparency ? 1 : 0,
@@ -204,7 +210,7 @@ export function getTileBaseGeometry(
 ): Promise<TileBaseGeometryWorkerResult> {
   // Multi-tile suppression uses grid statistics for the dropdown.
   // Only flatness and the optional world-min-Y probe can require a Northline shape.
-  if (input.northlineOnly && !signal?.aborted) {
+  if (input.northlineOnly && !input.compareModes?.length && !signal?.aborted) {
     if (input.flatModeBehavior === FlatModeBehavior.Plain)
       return Promise.resolve({ baseShapeMap: {}, baseNorthlineShape: null, isFlatShape: true });
     if (!input.hasWater && input.flatModeBehavior === FlatModeBehavior.None && input.colorGrid.some(column =>
@@ -215,6 +221,60 @@ export function getTileBaseGeometry(
   const cacheKey = getTileBaseGeometryCacheKey(tileCacheKey, input);
   return getCachedGeometry(baseGeometryCache, baseGeometryInflight, cacheKey,
     signal => runWorkerRequest({ type: "base", input }, tileCacheKey, signal), onPending, signal, displayed);
+}
+
+// Callers:
+// - src/Index.tsx
+export async function resolvePartyVariant<T extends { partyDuplicate?: BuildMode; compactDuplicate?: BuildMode }>(
+  preferred: boolean, discover: (minHeight: boolean, preferredPass: boolean) => Promise<T>,
+) {
+  const first = await discover(preferred, true);
+  if (first.partyDuplicate && !first.compactDuplicate) {
+    const alternative = await discover(!preferred, false);
+    if (!alternative.partyDuplicate) return { ...alternative, minHeight: !preferred, disabledBy: first.partyDuplicate };
+  }
+  return { ...first, minHeight: preferred, disabledBy: first.compactDuplicate };
+}
+
+// Callers:
+// - src/Index.tsx
+export async function discoverTileModes<T extends { signatures?: Partial<Record<BuildMode, string>>; compactMatches?: BuildMode[] }>(
+  count: number, analyze: (index: number, compare?: BuildMode[], compactCandidates?: BuildMode[]) => Promise<T>,
+  checkCompact = false, dedupe = true,
+) {
+  let candidates: BuildMode[] = checkCompact ? [...STAIRCASE_PRIORITY] : [];
+  if (count === 1) {
+    const tile = await analyze(0, undefined, checkCompact ? candidates : undefined);
+    const signature = tile.signatures?.[BuildMode.StaircaseParty];
+    const partyDuplicate = signature && STAIRCASE_PRIORITY.find(mode => mode !== BuildMode.StaircaseParty && tile.signatures?.[mode] === signature);
+    return { tiles: [tile], winners: undefined, compactDuplicate: tile.compactMatches?.[0], partyDuplicate: partyDuplicate || undefined };
+  }
+  // Modes that match on every tile can still differ once the tiles are joined.
+  if (!dedupe) {
+    const tiles = await Promise.all(Array.from({ length: count }, (_, i) => analyze(i, [])));
+    return { tiles, winners: undefined, compactDuplicate: undefined, partyDuplicate: undefined };
+  }
+  let groups: BuildMode[][] = [[...STAIRCASE_PRIORITY]];
+  const tiles: T[] = [];
+  // The first tile usually tells every mode apart, and the others then have nothing to compare.
+  // Until that happens each batch is twice the last, in parallel: few tiles compare modes, and none wait in line if modes never differ.
+  for (let size = 1; tiles.length < count; size *= 2) {
+    const unresolved = groups.filter(group => group.length > 1).flat();
+    const compare = candidates.length ? [...new Set([...unresolved, ...candidates])] : unresolved;
+    const batch = await Promise.all(Array.from({ length: compare.length ? Math.min(size, count - tiles.length) : count - tiles.length },
+      (_, i) => analyze(tiles.length + i, compare, candidates.length ? candidates : undefined)));
+    for (const tile of batch) {
+      // A pure incline tile gives every staircase the same incline fallback.
+      groups = groups.flatMap(group => group.length === 1 ? [group] :
+        [...Map.groupBy(group, mode => tile.signatures?.[mode]).values()]);
+      candidates = candidates.filter(mode => tile.compactMatches?.includes(mode));
+    }
+    tiles.push(...batch);
+  }
+  const winners = new Map(groups.flatMap(group => group.map(mode => [mode, group[0]] as const)));
+  // Pure incline tiles have no Party signature under either height policy.
+  const winner = tiles.some(tile => tile.signatures?.[BuildMode.StaircaseParty]) ? winners.get(BuildMode.StaircaseParty) : undefined;
+  return { tiles, winners, compactDuplicate: candidates[0], partyDuplicate: winner === BuildMode.StaircaseParty ? undefined : winner };
 }
 
 // Callers:

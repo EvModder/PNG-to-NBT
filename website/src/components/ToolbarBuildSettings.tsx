@@ -61,6 +61,7 @@ export type ToolbarBuildSettingsProps = {
   setSuppressCenterOut: (value: boolean) => void;
   showPaletteSeedToggle: boolean;
   partyMinHeight: boolean;
+  compactDuplicate?: BuildMode;
   setPartyMinHeight: (value: boolean) => void;
   proPaletteSeed: boolean;
   setProPaletteSeed: (value: boolean) => void;
@@ -160,7 +161,7 @@ export function ToolbarBuildSettings({
   suppressCenterOut,
   setSuppressCenterOut,
   showPaletteSeedToggle,
-  partyMinHeight, setPartyMinHeight,
+  partyMinHeight, setPartyMinHeight, compactDuplicate,
   proPaletteSeed,
   setProPaletteSeed,
   showBuildAtWorldMinYToggle,
@@ -359,9 +360,10 @@ export function ToolbarBuildSettings({
 
   if (buildMode === BuildMode.StaircaseParty) {
     groups.push({ key: "party-height", node: (
-      <label className={`${ACCENT_SMALL_LABEL_TEXT_CLASS} flex items-center gap-1 cursor-pointer`} title={messages.buildMode.partyMinHeightTooltip}>
+      <label className={`${ACCENT_SMALL_LABEL_TEXT_CLASS} flex items-center gap-1 ${compactDuplicate ? "cursor-help opacity-55" : "cursor-pointer"}`}
+        title={compactDuplicate ? messages.buildMode.partyMinHeightDuplicate(messages.buildMode.optionLabel(compactDuplicate)) : messages.buildMode.partyMinHeightTooltip}>
         <span>{messages.buildMode.partyMinHeightLabel}</span>
-        <input type="checkbox" checked={partyMinHeight} onChange={e => setPartyMinHeight(e.target.checked)} className="h-3.5 w-3.5" />
+        <input type="checkbox" checked={partyMinHeight} disabled={!!compactDuplicate} onChange={e => setPartyMinHeight(e.target.checked)} className="h-3.5 w-3.5" />
       </label>
     ) });
   }

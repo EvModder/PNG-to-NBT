@@ -1,6 +1,7 @@
 /**
  * Public API:
  * - BuildMode
+ * - STAIRCASE_PRIORITY
  * - SuppressStepDirection
  * - FillerRole
  * - FillerAssignment
@@ -84,6 +85,15 @@ export enum BuildMode {
   Suppress2LayerLateFillers = "suppress_2layer_late_fillers",
   Suppress2LayerLatePairs = "suppress_2layer_late_pairs",
 }
+
+// Callers:
+// - src/lib/generationPolicy.ts
+// - src/lib/shapeGeneration.ts
+// - src/lib/tileGeometryWorkerClient.ts
+export const STAIRCASE_PRIORITY = [
+  BuildMode.StaircaseNorthline, BuildMode.StaircaseSouthline, BuildMode.StaircaseClassic,
+  BuildMode.StaircaseValley, BuildMode.StaircaseGroup, BuildMode.StaircaseParty,
+] as const;
 
 // Callers:
 // - src/lib/mixedStepHeights.ts

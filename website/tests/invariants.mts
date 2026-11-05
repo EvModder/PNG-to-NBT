@@ -2229,7 +2229,7 @@ function assertPartyMinHeight(): void {
   const height = (shape: GeneratedShape) => shape.parts[0].bounds.maxY - shape.parts[0].bounds.minY;
   assert.equal(height(party(waves, true)), 4);
   assert(generateShapeMap(waves, undefined, false, false, false, { ...options, collapseStaircaseModes: true, partyMinHeight: true })[BuildMode.StaircaseParty],
-    "Compact Party must remain selectable even when identical to another mode");
+    "This wave pattern has a distinct minimum-height Party geometry");
   const wide = party(waves, false);
   assert(height(wide) > 4);
   assert.equal(party(waves, false), wide, "Toggling min height must not contaminate the default cache");

@@ -24,33 +24,43 @@ import type {
 } from "@/lib/tileGeometryWorkerTypes";
 
 export function analyzeBaseGeometry(input: TileBaseGeometryWorkerInput): TileBaseGeometryWorkerResult {
-  const baseShapeMap = generateShapeMap(
-    input.colorGrid,
-    input.allSameShade,
-    input.hasWater,
-    input.hasTransparency,
-    false,
-    {
-      layerGap: input.layerGap,
-      mixSteps: false,
-      includeTransparentBlocks: input.includeTransparentBlocks,
-      paletteSeed: input.paletteSeed,
-      partyMinHeight: input.partyMinHeight,
-      waterSetting: input.waterSetting,
-      enableWaterConvenience: input.enableWaterConvenience,
-      buildAtWorldMinY: false,
-      skipEmptySuppressSteps: true,
-      collapseStaircaseModes: !input.northlineOnly,
-      includeFlatNorthline: false,
-      selectedMode: input.selectedStaircase ?? (input.northlineOnly ? BuildMode.StaircaseNorthline : null),
-      selectedStepDirection: SuppressStepDirection.EastToWest,
-    },
-  );
+  const signatures: Partial<Record<BuildMode, string>> | undefined = input.compareModes?.length || input.compactCandidates?.length
+    || (!input.compareModes && !input.northlineOnly) ? {} : undefined;
+  const generate = (options: Parameters<typeof generateShapeMap>[5]) => generateShapeMap(
+    input.colorGrid, input.allSameShade, input.hasWater, input.hasTransparency, false, options);
+  const options = {
+    layerGap: input.layerGap,
+    mixSteps: false,
+    includeTransparentBlocks: input.includeTransparentBlocks,
+    paletteSeed: input.paletteSeed,
+    partyMinHeight: input.partyMinHeight,
+    waterSetting: input.waterSetting,
+    enableWaterConvenience: input.enableWaterConvenience,
+    buildAtWorldMinY: false,
+    skipEmptySuppressSteps: true,
+    collapseStaircaseModes: !input.northlineOnly && !input.compareModes,
+    includeFlatNorthline: !!input.compareModes,
+    selectedMode: input.selectedStaircase ?? (input.northlineOnly ? BuildMode.StaircaseNorthline : null),
+    compareModes: input.compareModes,
+    signatures,
+    selectedStepDirection: SuppressStepDirection.EastToWest,
+  };
+  const baseShapeMap = generate(options);
+  let compactMatches: BuildMode[] | undefined;
+  if (input.compactCandidates?.length && signatures) {
+    const compact: Partial<Record<BuildMode, string>> = {};
+    generate({ ...options, partyMinHeight: true, collapseStaircaseModes: false, includeFlatNorthline: false,
+      selectedMode: BuildMode.StaircaseParty, compareModes: [BuildMode.StaircaseParty], signatures: compact });
+    // On a pure incline tile all staircase variants use the same incline fallback.
+    compactMatches = input.compactCandidates.filter(mode => signatures[mode] === compact[BuildMode.StaircaseParty]);
+  }
   const baseNorthlineShape = baseShapeMap[BuildMode.StaircaseNorthline] ?? null;
   const isFlatShape = !!baseNorthlineShape
     && (!hasNonWaterColorHeightVariance(baseNorthlineShape) || input.flatModeBehavior !== FlatModeBehavior.None);
 
   return {
+    signatures,
+    compactMatches,
     baseShapeMap,
     baseNorthlineShape,
     isFlatShape,

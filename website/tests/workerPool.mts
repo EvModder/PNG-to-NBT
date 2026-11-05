@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { createWorkerPool } from "@/utils/workerPool";
-import { getTileBaseGeometry, getTileFinalGeometry } from "@/lib/tileGeometryWorkerClient";
+import { discoverTileModes, getTileBaseGeometry, getTileFinalGeometry, resolvePartyVariant } from "@/lib/tileGeometryWorkerClient";
 import { analyzeBaseGeometry, analyzeFinalGeometry } from "@/lib/tileGeometry";
 import type { TileBaseGeometryWorkerInput, TileFinalGeometryWorkerInput } from "@/lib/tileGeometryWorkerTypes";
 import { computeColorGridStats, deriveImageStats, FlatModeBehavior } from "@/lib/colorGridAnalysis";
 import { CRUBTECH_WATER_DROPS, resolveTileWaterSetting } from "@/lib/generationPolicy";
 import { getEnvironmentalSettings, scopeEnvironmentalPalette } from "@/lib/environmentalSupport";
-import { BuildMode, SuppressStepDirection } from "@/types/conversion";
+import { BuildMode, STAIRCASE_PRIORITY, SuppressStepDirection } from "@/types/conversion";
 import { Shade } from "@/types/color";
 
 class FakeWorker {
@@ -151,6 +151,80 @@ try {
   } satisfies TileBaseGeometryWorkerInput & TileFinalGeometryWorkerInput;
   const result = { baseShapeMap: {}, baseNorthlineShape: null, isFlatShape: true,
     shapeMap: {}, northlineShape: null, supportShape: null, fillerNeedStats: null, northRowSingleLine: true };
+  const [north, south, classic, valley, group, party] = STAIRCASE_PRIORITY;
+  for (const [i, options] of [{ compareModes: [north] }, { compareModes: [north, party] },
+    { compareModes: [north], compactCandidates: [north] }].entries()) {
+    const probe = { ...input, northlineOnly: true, ...options };
+    const first = getTileBaseGeometry(`compare-seed:${i}`, probe, () => {});
+    geometryWorkers.findLast(worker => !worker.terminated)!.respond({ result }); await first;
+    let pending = false;
+    const next = getTileBaseGeometry(`compare-seed:${i}`, { ...probe, paletteSeed: 9 }, () => { pending = true; });
+    assert.equal(pending, i !== 0, "Party comparisons and compact probes must retain their seed");
+    if (pending) geometryWorkers.findLast(worker => !worker.terminated)!.respond({ result });
+    await next;
+  }
+  const candidateSets: BuildMode[][] = [];
+  const compactProbe = await discoverTileModes(3, async (i, compareModes, compactCandidates) => {
+    candidateSets.push(compactCandidates ?? []);
+    return { signatures: Object.fromEntries(compareModes!.map(mode => [mode, mode])),
+      compactMatches: compactCandidates?.filter(mode => i === 0 && mode === valley) };
+  }, true);
+  assert.equal(compactProbe.compactDuplicate, undefined);
+  assert.deepEqual(candidateSets, [[...STAIRCASE_PRIORITY], [valley], [valley]]);
+  for (const count of [1, 2]) {
+    const match = await discoverTileModes(count, async (_, compareModes, compactCandidates) =>
+      analyzeBaseGeometry({ ...input, compareModes, compactCandidates }), true);
+    assert.equal(match.compactDuplicate, south, "Minimum height matches Southline across flat tiles");
+  }
+  const compared: BuildMode[][] = [];
+  const split = await discoverTileModes(3, async (i, modes = []) => {
+    compared.push(modes);
+    return { signatures: Object.fromEntries(modes.map(mode => [mode, i === 0 && mode === south ? north : mode])) };
+  });
+  assert.deepEqual(compared, [[...STAIRCASE_PRIORITY], [north, south], [north, south]]);
+  assert.deepEqual([...split.winners!.values()], [...STAIRCASE_PRIORITY]);
+  for (const compact of [false, true]) {
+    const same = await discoverTileModes(2, async (_, compareModes) =>
+      analyzeBaseGeometry({ ...input, compareModes, partyMinHeight: compact }));
+    const reference = analyzeBaseGeometry({ ...input, partyMinHeight: compact });
+    if (compact) assert.equal(same.winners!.get(party), south, "Hide duplicate compact Party");
+    assert.deepEqual([...new Set(same.winners!.values())], Object.keys(reference.baseShapeMap));
+  }
+  const ramp = input.colorGrid.map((col, x) => col.map(cell =>
+    ({ ...cell, id: x < 2 ? 11 : 0, shade: x === 1 ? Shade.Dark : Shade.Light })));
+  const stripes = input.colorGrid.map(col => col.map((cell, z) => ({ ...cell, shade: z % 2 ? Shade.Light : Shade.Dark })));
+  for (const count of [1, 2]) for (const saved of [true, false]) {
+    const resolved = await resolvePartyVariant(saved, (minHeight, first) => discoverTileModes(count,
+      async (_, compareModes, compactCandidates) => analyzeBaseGeometry({ ...input, colorGrid: stripes,
+        flatModeBehavior: FlatModeBehavior.None, selectedStaircase: compareModes ? party : undefined,
+        partyMinHeight: minHeight, compareModes, compactCandidates }), first && !minHeight));
+    assert.equal(resolved.minHeight, false);
+    assert.equal(resolved.disabledBy, classic);
+    assert(resolved.tiles.every(tile => tile.baseShapeMap[party]), "Regular Party remains available for export");
+  }
+  for (const partyMinHeight of [false, true]) {
+    const options = { ...input, colorGrid: ramp, hasTransparency: true, flatModeBehavior: FlatModeBehavior.None, partyMinHeight };
+    assert.equal(!!analyzeBaseGeometry(options).baseShapeMap[party], partyMinHeight);
+    const match = await discoverTileModes(2, async (_, compareModes) => analyzeBaseGeometry({ ...options, compareModes }));
+    assert.equal(match.winners!.get(party), partyMinHeight ? party : classic);
+  }
+  for (const [shade, incline] of [[Shade.Dark, BuildMode.InclineUp], [Shade.Light, BuildMode.InclineDown]] as const) {
+    const colorGrid = input.colorGrid.map(col => col.map(cell => ({ ...cell, shade })));
+    assert.deepEqual(Object.keys(analyzeBaseGeometry({ ...input, colorGrid, allSameShade: shade }).baseShapeMap), [incline]);
+  }
+  // Local representatives may differ: A=B on tile one and B=C on tile two does not make any pair equal across both tiles.
+  const crossed = await discoverTileModes(2, async (i, modes = []) => ({
+    signatures: Object.fromEntries(modes.map(mode => [mode, i === 0 && mode === south ? north : i === 1 && mode === south ? classic : mode])),
+  }));
+  for (const mode of [north, south, classic, valley, group, party]) assert.equal(crossed.winners!.get(mode), mode);
+  // Joined tiles: the same per-tile matches must not hide or redirect any mode.
+  const joinedCompared: BuildMode[][] = [];
+  const joinedModes = await discoverTileModes(2, async (_, modes = []) => {
+    joinedCompared.push(modes);
+    return { signatures: Object.fromEntries(STAIRCASE_PRIORITY.map(mode => [mode, "same"])) };
+  }, false, false);
+  assert.deepEqual(joinedCompared, [[], []]);
+  assert.deepEqual([joinedModes.winners, joinedModes.partyDuplicate, joinedModes.compactDuplicate, joinedModes.tiles.length], [undefined, undefined, undefined, 2]);
   for (const varied of [false, true]) {
     const colorGrid = input.colorGrid.map(column => column.map((cell, z) => varied && z === 2 ? { ...cell, shade: Shade.Dark } : cell));
     const probe = { ...input, colorGrid, flatModeBehavior: varied ? FlatModeBehavior.None : FlatModeBehavior.Plain };

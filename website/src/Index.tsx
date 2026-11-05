@@ -238,7 +238,7 @@ import { PresetFallbackDialog } from "@/components/PresetFallbackDialog";
 import { createZip } from "@/utils/zip";
 import type { GeneratedShape } from "@/types/shape";
 import { yieldToMainThread } from "@/utils/asyncWork";
-import { getTileBaseGeometry, getTileFinalGeometry } from "@/lib/tileGeometryWorkerClient";
+import { discoverTileModes, getTileBaseGeometry, getTileFinalGeometry, resolvePartyVariant } from "@/lib/tileGeometryWorkerClient";
 import type { TileWaterSetting } from "@/lib/tileGeometryWorkerTypes";
 
 function loadCached<T>(key: string, fallback: T): T {
@@ -298,6 +298,9 @@ type TileAnalysis = TileGeometryAnalysis & {
 };
 type TileAnalysisResult = {
   buildMode: BuildMode;
+  staircaseWinners?: Map<BuildMode, BuildMode>;
+  compactDuplicate?: BuildMode;
+  partyMinHeight: boolean;
   joined?: Awaited<ReturnType<typeof getJoinedMapGeometry>>;
   tileGeometryAnalyses: TileGeometryAnalysis[];
   aggregateFillerRoleCounts: Map<FillerRole, number>;
@@ -504,6 +507,7 @@ function getStaircaseModeOptionsForState(
   isFlatShape: boolean,
   hasMultipleTiles: boolean,
   showFlatNbtSuppressStepOptions: boolean,
+  staircaseWinners?: ReadonlyMap<BuildMode, BuildMode>,
 ): ModeOption[] {
   if (!imageValid) {
     return DEFAULT_STAIRCASE_OPTIONS;
@@ -534,7 +538,7 @@ function getStaircaseModeOptionsForState(
         case BuildMode.InclineDown:
           return inclineDownVisible;
         default:
-          return true;
+          return !staircaseWinners || (!inclineUpVisible && !inclineDownVisible && staircaseWinners.get(option.value) === option.value);
       }
     });
   }
@@ -1354,7 +1358,8 @@ const Index = () => {
           );
         };
 
-        const discoveredTiles = await Promise.all(parsedTiles.map(async (tile, index) => {
+        const discover = (minHeight: boolean, preferredPass: boolean) => discoverTileModes(totalTiles, async (index, compareModes, compactCandidates) => {
+          const tile = parsedTiles[index];
           const tileDerivedStats = tileDerivedImageStats[index];
           const hasWater = getUsedWaterShades(tileDerivedStats.usedShadesByColorKey).size > 0;
           const discoveryIncludesTransparentBlocks = shouldIncludeTransparentBlocks(
@@ -1365,6 +1370,11 @@ const Index = () => {
           const waterSetting = getTileWaterSetting(tileDerivedStats, BuildMode.StaircaseClassic);
           const baseGeometry = await getTileBaseGeometry(tile.cacheKey, {
             northlineOnly: hasMultipleTiles && isSuppressBuildMode(buildMode),
+            compareModes,
+            compactCandidates,
+            // A pure incline tile gets its incline without asking, and no other tile can build one.
+            selectedStaircase: compareModes && isStaircaseBuildMode(buildMode)
+              && buildMode !== BuildMode.InclineUp && buildMode !== BuildMode.InclineDown ? buildMode : undefined,
             colorGrid: tile.colorGrid,
             allSameShade: tileDerivedStats.allSameShade,
             hasWater,
@@ -1374,10 +1384,10 @@ const Index = () => {
             flatModeBehavior: tileDerivedStats.flatModeBehavior,
             layerGap: calcLayerGap,
             paletteSeed: paletteSeedOffset,
-            partyMinHeight,
+            partyMinHeight: minHeight,
             enableWaterConvenience: supportMode !== SupportMode.None,
           }, startAnalysis, controller.signal, getDisplayedGeometry(index)?.baseShapeMap);
-          advanceProgress();
+          if (preferredPass) advanceProgress();
           return {
             tile,
             derivedImageStats: tileDerivedStats,
@@ -1386,7 +1396,10 @@ const Index = () => {
             flatModeBehavior: tileDerivedStats.flatModeBehavior,
             ...baseGeometry,
           } satisfies TileBaseAnalysis;
-        }));
+        }, preferredPass && buildMode === BuildMode.StaircaseParty && !minHeight && !(hasMultipleTiles && joinTiles)
+          && !environmentalPalette && !(buildAtWorldMinY && tileImageStats.some(tile => tile.voidShadowStats.flatEligible > 0)), !joinSelection);
+        const { tiles: discoveredTiles, winners: staircaseWinners, partyDuplicate, disabledBy: compactDuplicate, minHeight } =
+          await resolvePartyVariant(partyMinHeight, discover);
 
         if (cancelled) return;
 
@@ -1422,6 +1435,7 @@ const Index = () => {
           nextIsFlatShape,
           hasMultipleTiles,
           nextShowFlatNbtSuppressStepOptions,
+          staircaseWinners,
         );
         const nextSuppressModeOptions = getSuppressModeOptionsForState(
           twoLayerRequiresLateShading,
@@ -1429,7 +1443,7 @@ const Index = () => {
           nextShowFlatNbtSuppressStepOptions,
         );
         const nextResolvedBuildMode = resolveBuildModeSelection(
-          preferredBuildMode,
+          (preferredBuildMode === BuildMode.StaircaseParty ? partyDuplicate : undefined) ?? staircaseWinners?.get(preferredBuildMode) ?? preferredBuildMode,
           nextLockFlatBuildMode,
           DEFAULT_SWITCH_TO_SUPPRESS_CHECKER_IF_CONTAINS_VOID_SHADOWS,
           hasVoidShadow,
@@ -1461,7 +1475,7 @@ const Index = () => {
           const generateJoined = () => getJoinedMapGeometry(selection, {
             environmentalPalette: selected.length === totalTiles ? environmentalPalette
               : scopeEnvironmentalPalette(environmentalPalette, key => selected.some(tile => tile.derivedImageStats.usedShadesByColorKey.has(key))),
-            buildMode: nextResolvedBuildMode, paletteSeed: paletteSeedOffset, partyMinHeight,
+            buildMode: nextResolvedBuildMode, paletteSeed: paletteSeedOffset, partyMinHeight: minHeight,
             hasWater: selected.some(tile => tile.hasWater), hasTransparency,
             includeTransparentBlocks: shouldIncludeTransparentBlocks(transparentBlockMapping, hasTransparency, nextResolvedBuildMode),
             waterSetting: getTileWaterSetting(mergeWaterStats(selected.map(tile => tile.derivedImageStats)), nextResolvedBuildMode),
@@ -1567,7 +1581,7 @@ const Index = () => {
               mixedStepPalette: scopeMixedStepPalette(mixedStepPalette, tile.derivedImageStats.usedShadesByColorKey.keys()),
               groundedStepColors: groundedStepColors?.filter(key => tile.derivedImageStats.usedShadesByColorKey.has(key)),
               paletteSeed: paletteSeedOffset,
-              partyMinHeight,
+              partyMinHeight: minHeight,
               enableWaterConvenience: supportMode !== SupportMode.None,
               skipEmptySuppressSteps: skipEmptySuppressSteps && !calcKeepSuppressExtras,
               minSuppressStepOffset,
@@ -1599,6 +1613,9 @@ const Index = () => {
         startTransition(() => {
           setAnalysisResult({
             buildMode: nextResolvedBuildMode,
+            staircaseWinners,
+            compactDuplicate,
+            partyMinHeight: minHeight,
             joined,
             tileGeometryAnalyses: nextTileGeometryAnalyses,
             aggregateFillerRoleCounts: nextAggregateFillerRoleCounts,
@@ -2040,6 +2057,7 @@ const Index = () => {
       isFlatShape,
       hasMultipleTiles,
       showFlatNbtSuppressStepOptions,
+      analysisResult?.staircaseWinners,
     ),
     [
       imageValid,
@@ -2048,6 +2066,7 @@ const Index = () => {
       isFlatShape,
       hasMultipleTiles,
       showFlatNbtSuppressStepOptions,
+      analysisResult?.staircaseWinners,
     ],
   );
 
@@ -3249,7 +3268,8 @@ const Index = () => {
     suppressCenterOut: suppressCenterOut && buildModeSupportsCenterOut(effectiveBuildMode, crubTech),
     setSuppressCenterOut,
     showPaletteSeedToggle,
-    partyMinHeight, setPartyMinHeight,
+    partyMinHeight: hasCurrentTileGeometryAnalysis && analysisResult?.compactDuplicate ? analysisResult.partyMinHeight : partyMinHeight, setPartyMinHeight,
+    compactDuplicate: hasCurrentTileGeometryAnalysis ? analysisResult?.compactDuplicate : undefined,
     proPaletteSeed,
     setProPaletteSeed,
     showBuildAtWorldMinYToggle,

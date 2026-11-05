@@ -129,6 +129,7 @@ export const enCatalog = {
     waterLevelAriaLabel: "{shadeName} water shade level",
     partyMinHeightLabel: "Min. height:",
     partyMinHeightTooltip: "Use the smallest feasible Party height range instead of 0–127 per tile row. Supports and covers may extend the build. This reduces height variation.",
+    partyMinHeightDuplicate: "Same geometry as {mode}.",
     joinTilesLabel: "Combine tiles:",
     joinTilesTooltip: "Generate adjacent tiles together. Select a filled rectangle (up to 256 tiles, 32 per side). Material counts follow the combined geometry. Disable load-spot markers to combine tiles.",
     joinedEndLimit: "Exceeds the vanilla End height limit of 256, but fits in the Overworld (384)",

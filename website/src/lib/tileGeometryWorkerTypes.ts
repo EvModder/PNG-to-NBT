@@ -37,6 +37,8 @@ export type TileWaterSetting =
 // - src/lib/tileGeometryWorkerClient.ts
 export type TileBaseGeometryWorkerInput = {
   northlineOnly?: boolean;
+  compareModes?: readonly BuildMode[];
+  compactCandidates?: readonly BuildMode[];
   selectedStaircase?: BuildMode;
   colorGrid: ColorGrid;
   allSameShade?: Shade;
@@ -56,6 +58,8 @@ export type TileBaseGeometryWorkerInput = {
 // - src/lib/tileGeometry.ts
 // - src/lib/tileGeometryWorkerClient.ts
 export type TileBaseGeometryWorkerResult = {
+  signatures?: Partial<Record<BuildMode, string>>;
+  compactMatches?: BuildMode[];
   baseShapeMap: Partial<Record<BuildMode, GeneratedShape>>;
   baseNorthlineShape: GeneratedShape | null;
   isFlatShape: boolean;

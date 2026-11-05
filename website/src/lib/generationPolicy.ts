@@ -27,7 +27,7 @@ import {
 } from "@/data/defaultSettings";
 import { BASE_COLORS, WATER_BASE_INDEX } from "@/data/mapColors";
 import { Shade } from "@/types/color";
-import { BuildMode } from "@/types/conversion";
+import { BuildMode, STAIRCASE_PRIORITY } from "@/types/conversion";
 import { SupportMode } from "@/types/ui";
 import type { GeneratedShape } from "@/types/shape";
 import { buildModeUsesWorldMinYGeometry, isCrubTechBuildMode, isStaircaseBuildMode } from "@/utils/conversion";
@@ -76,15 +76,6 @@ export const CRUBTECH_WATER_DROPS = [
 ] as const satisfies WaterDrops;
 const CRUBTECH_SHAPE_WATER_DROPS = CRUBTECH_WATER_DROPS.map(drop => drop + 1) as [...WaterDrops];
 
-const STAIRCASE_DEDUP_FALLBACK_ORDER = [
-  BuildMode.StaircaseNorthline,
-  BuildMode.StaircaseSouthline,
-  BuildMode.StaircaseClassic,
-  BuildMode.StaircaseValley,
-  BuildMode.StaircaseGroup,
-  BuildMode.StaircaseParty,
-] as const satisfies readonly BuildMode[];
-
 // Callers:
 // - src/Index.tsx
 // - src/lib/tileGeometry.ts
@@ -99,10 +90,10 @@ export function getShapeForBuildMode(
   if (!isStaircaseBuildMode(buildMode)) return null;
   const inclineFallback = shapeMap[BuildMode.InclineUp] ?? shapeMap[BuildMode.InclineDown] ?? null;
   if (inclineFallback) return inclineFallback;
-  const buildModeIndex = STAIRCASE_DEDUP_FALLBACK_ORDER.indexOf(buildMode as typeof STAIRCASE_DEDUP_FALLBACK_ORDER[number]);
+  const buildModeIndex = STAIRCASE_PRIORITY.indexOf(buildMode as typeof STAIRCASE_PRIORITY[number]);
   if (buildModeIndex < 0) return null;
   for (let i = buildModeIndex - 1; i >= 0; --i) {
-    const fallback = shapeMap[STAIRCASE_DEDUP_FALLBACK_ORDER[i]];
+    const fallback = shapeMap[STAIRCASE_PRIORITY[i]];
     if (fallback) return fallback;
   }
   return null;

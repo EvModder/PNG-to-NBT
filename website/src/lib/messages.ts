@@ -312,6 +312,7 @@ export const messages = {
   buildMode: {
     partyMinHeightLabel: catalog.buildMode.partyMinHeightLabel,
     partyMinHeightTooltip: catalog.buildMode.partyMinHeightTooltip,
+    partyMinHeightDuplicate: (mode: string) => formatTemplate(catalog.buildMode.partyMinHeightDuplicate, { mode }),
     joinTilesLabel: catalog.buildMode.joinTilesLabel,
     joinTilesTooltip: catalog.buildMode.joinTilesTooltip,
     joinedEndLimit: catalog.buildMode.joinedEndLimit,

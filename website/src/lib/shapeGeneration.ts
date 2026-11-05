@@ -13,7 +13,7 @@ import {
   buildModeUsesPaletteSeed,
   isStaircaseBuildMode,
 } from "@/utils/conversion";
-import { FillerRole, BuildMode, SuppressStepDirection, type MixedStepPalette } from "@/types/conversion";
+import { FillerRole, BuildMode, STAIRCASE_PRIORITY, SuppressStepDirection, type MixedStepPalette } from "@/types/conversion";
 import { Shade, type ColorGrid, type ShadedColorRef } from "@/types/color";
 import { ShapePartType, type GeneratedShape, type ShapeCell, type ShapeColorRef, type ShapeCoordKey, type ShapePart } from "@/types/shape";
 import { MAP_SIZE, isTransparentColor, isWaterColor } from "@/utils/color";
@@ -86,15 +86,6 @@ type CachedGeneratedShape = {
   shape: GeneratedShape;
   signatureId?: GeneratedShapeSignatureId;
 };
-const DEFAULT_STAIRCASE_BUILD_MODES: StaircaseInternalBuildMode[] = [
-  BuildMode.StaircaseNorthline,
-  BuildMode.StaircaseSouthline,
-  BuildMode.StaircaseClassic,
-  BuildMode.StaircaseValley,
-  BuildMode.StaircaseGroup,
-  BuildMode.StaircaseParty,
-];
-
 const BASE_SUPPRESS_BUILD_MODES: InternalBuildMode[] = [
   BuildMode.SuppressSplitRow,
   BuildMode.SuppressSplitChecker,
@@ -129,7 +120,7 @@ function getRequestedStaircaseModes(
     (allSameShade === Shade.Dark || allSameShade === Shade.Light)) {
     return [allSameShade === Shade.Dark ? BuildMode.InclineUp : BuildMode.InclineDown];
   }
-  if (collapseStaircaseModes) return [...DEFAULT_STAIRCASE_BUILD_MODES];
+  if (collapseStaircaseModes) return [...STAIRCASE_PRIORITY];
 
   const requested = new Set<TransparentPlacementBuildMode>();
   if (includeFlatNorthline) requested.add(BuildMode.StaircaseNorthline);
@@ -1267,6 +1258,8 @@ export function generateShapeMap(
     collapseStaircaseModes?: boolean;
     includeFlatNorthline?: boolean;
     selectedMode?: BuildMode | null;
+    compareModes?: readonly BuildMode[];
+    signatures?: Partial<Record<BuildMode, string>>;
     selectedStepDirection: SuppressStepDirection;
   },
 ): Partial<Record<BuildMode, GeneratedShape>> {
@@ -1318,6 +1311,10 @@ export function generateShapeMap(
     ? [...BASE_SUPPRESS_BUILD_MODES, BuildMode.Suppress2LayerLateFillers, BuildMode.Suppress2LayerLatePairs]
     : [...BASE_SUPPRESS_BUILD_MODES, BuildMode.Suppress2Layer];
   if (selectedMode && suppressVisibleModes.includes(selectedMode)) requestedModes.push(selectedMode);
+  const retainedModes = options.compareModes?.length ? new Set(requestedModes) : null;
+  if (retainedModes && !retainedModes.has(BuildMode.InclineUp) && !retainedModes.has(BuildMode.InclineDown)) {
+    for (const mode of options.compareModes!) if (!retainedModes.has(mode)) requestedModes.push(mode);
+  }
   const seenShapeSignatures = new Set<GeneratedShapeSignatureId>();
   const shapes: Partial<Record<BuildMode, GeneratedShape>> = {};
 
@@ -1336,13 +1333,15 @@ export function generateShapeMap(
         : undefined,
     });
     // Single-mode jobs still generate the full shape, but have nothing to deduplicate.
-    if (requestedModes.length > 1) {
+    if (options.signatures && (!options.compareModes || options.compareModes.includes(buildMode))) {
+      options.signatures[buildMode] = generated.signatureId ??= getGeneratedShapeSignatureId(generated.shape);
+    }
+    if (!options.compareModes && requestedModes.length > 1) {
       const signatureId = generated.signatureId ??= getGeneratedShapeSignatureId(generated.shape);
-      // Compact Party can match Valley; keep its control available to turn it off.
-      if (seenShapeSignatures.has(signatureId) && !(buildMode === BuildMode.StaircaseParty && options.partyMinHeight)) continue;
+      if (seenShapeSignatures.has(signatureId) && buildMode !== selectedMode) continue;
       seenShapeSignatures.add(signatureId);
     }
-    shapes[buildMode] = generated.shape;
+    if (!retainedModes || retainedModes.has(buildMode)) shapes[buildMode] = generated.shape;
   }
 
   return shapes;

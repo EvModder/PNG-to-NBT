@@ -120,6 +120,7 @@ export const esCatalog = {
     waterLevelAriaLabel: "Nivel de agua para el tono {shadeName}",
     partyMinHeightLabel: "Altura mín.:",
     partyMinHeightTooltip: "Usa el rango de alturas más pequeño posible de Party en lugar de 0–127 por fila de mapas. Los soportes y las cubiertas pueden ampliar la construcción. Esto reduce la variación de alturas.",
+    partyMinHeightDuplicate: "La misma geometría que {mode}.",
     joinTilesLabel: "Combinar mapas:",
     joinTilesTooltip: "Genera mapas adyacentes juntos. Selecciona un rectángulo completo (hasta 256 mapas, 32 por lado). Los recuentos de materiales siguen la geometría combinada. Desactiva los marcadores de puntos de carga para combinar mapas.",
     joinedEndLimit: "Supera el límite vanilla de altura del End de 256, pero cabe en el Overworld (384)",
