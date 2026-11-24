@@ -130,19 +130,23 @@ function FittedBlockList({ before, blocks, after, summary, onSelect, selectable 
     const container = line.current!, sample = probe.current!;
     const measure = () => {
       const width = container.getBoundingClientRect().width;
-      const fits = (n: number) => {
+      const fits = (n: number, prefix = before) => {
         const rest = n < blocks.length ? `${n ? ", " : ""}+${blocks.length - n}` : "";
-        sample.textContent = `${before}[${blocks.slice(0, n).join(", ")}${rest}]${after}`;
+        sample.textContent = `${prefix}[${n ? blocks.slice(0, n).join(", ") + rest : summary}]${after}`;
         return sample.getBoundingClientRect().width <= width;
       };
-      if (fits(blocks.length)) { setCount(blocks.length); return; }
-      let lo = 0, hi = blocks.length - 1;
-      while (lo < hi) {
-        const mid = Math.ceil((lo + hi) / 2);
-        if (fits(mid)) lo = mid;
-        else hi = mid - 1;
-      }
-      setCount(lo);
+      const most = (prefix?: string) => {
+        if (fits(blocks.length, prefix)) return blocks.length;
+        let lo = 0, hi = blocks.length - 1;
+        while (lo < hi) {
+          const mid = Math.ceil((lo + hi) / 2);
+          if (fits(mid, prefix)) lo = mid;
+          else hi = mid - 1;
+        }
+        return lo;
+      };
+      // A list whose summary does not fit beside the text wraps, and has the next line to fill.
+      setCount(most() || (fits(0) ? 0 : most(before.slice(before.lastIndexOf(" ") + 1))));
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -155,11 +159,11 @@ function FittedBlockList({ before, blocks, after, summary, onSelect, selectable 
     {!expanded && <span aria-hidden="true" className="pointer-events-none invisible absolute inset-0 overflow-hidden">
       <span ref={probe} className="inline-block whitespace-nowrap" />
     </span>}
-    {before}[{blocks.slice(0, visible).map((id, i) => <Fragment key={id}>{i > 0 && ", "}{onSelect && (!selectable || selectable.includes(id))
+    {before}<span className={expanded ? undefined : "whitespace-nowrap"}>[{blocks.slice(0, visible).map((id, i) => <Fragment key={id}>{i > 0 && ", "}{onSelect && (!selectable || selectable.includes(id))
       ? <button type="button" className="underline underline-offset-2 hover:text-foreground" onClick={() => onSelect(id)}>{id}</button> : id}</Fragment>)}
     {visible < blocks.length && <>{visible > 0 && ", "}<button type="button"
       className={`hover:text-foreground ${visible ? "" : "underline underline-offset-2"}`}
-      onClick={() => setExpanded(true)}>{visible ? `+${blocks.length - visible}` : summary}</button></>}]{after}
+      onClick={() => setExpanded(true)}>{visible ? `+${blocks.length - visible}` : summary}</button></>}]</span>{after}
   </span>;
 }
 

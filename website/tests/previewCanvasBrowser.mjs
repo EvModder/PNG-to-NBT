@@ -36,6 +36,30 @@ try {
   for (const [name, engine] of Object.entries({ chromium, webkit })) {
     const browser = await engine.launch();
     try {
+      // A block list too long to sit beside its warning wraps whole, and fills the line it wraps to.
+      const spanish = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
+      await spanish.addInitScript(() => {
+        localStorage.setItem("mapart_language", "es");
+        localStorage.setItem("mapart_presets", JSON.stringify([{ name: "mushroom", selectedBlocks: { 28: "red_mushroom" } }]));
+        localStorage.setItem("mapart_active_preset", JSON.stringify("mushroom"));
+      });
+      await spanish.goto(server.resolvedUrls.local[0]);
+      await spanish.evaluate(async () => {
+        const { getShadedRgb } = await import("/src/utils/color.ts");
+        const canvas = Object.assign(document.createElement("canvas"), { width: 128, height: 128 });
+        const context = canvas.getContext("2d");
+        context.fillStyle = `rgb(${getShadedRgb({ id: 28, isCustom: false, shade: 1 })})`; context.fillRect(0, 0, 128, 128);
+        const transfer = new DataTransfer();
+        transfer.items.add(new File([await new Promise(resolve => canvas.toBlob(resolve))], "red.png", { type: "image/png" }));
+        const input = document.querySelector('input[type="file"]');
+        input.files = transfer.files; input.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      const list = spanish.locator("span.whitespace-nowrap:not(.inline-block)", { hasText: "[" }).first();
+      await list.waitFor();
+      assert.deepEqual(await list.evaluate(element => [element.innerText, element.getClientRects().length,
+        element.parentElement.getBoundingClientRect().height > element.getBoundingClientRect().height]),
+      ["[podzol, mycelium, crimson_nylium, warped_nylium]", 1, true]);
+      await spanish.close();
       const page = await browser.newPage();
       await page.goto(`${server.resolvedUrls.local[0]}preview-test`);
       await page.waitForFunction(() => window.renderPreview);
