@@ -68,6 +68,8 @@ export const enCatalog = {
     saveTitle: "Save current preset edits",
     shareTitle: "Copy URL to clipboard",
     deleteTitle: "Delete current preset",
+    // Translated display names; a preset without one shows its own name.
+    displayNames: {} as Record<string, string>,
     builtinTooltips: {
       Fullblock: "Fast-to-mine, high visual contrast (easily distinguishable) full blocks.",
       Carpets: "Just carpets, cheapest and easiest.",

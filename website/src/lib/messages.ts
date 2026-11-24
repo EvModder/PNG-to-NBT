@@ -291,6 +291,7 @@ export const messages = {
   presets: {
     ...catalog.presets,
     fallbackKeep: (operator: "<" | ">", version: string) => `MC ${operator} ${version}`,
+    displayName: (name: string) => getLookupValue(catalog.presets.displayNames, name, name),
     builtinTooltip(name: string): string | undefined {
       return Object.prototype.hasOwnProperty.call(catalog.presets.builtinTooltips, name)
         ? catalog.presets.builtinTooltips[name as keyof typeof catalog.presets.builtinTooltips]

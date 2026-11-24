@@ -95,7 +95,7 @@ export function ToolbarPresetSettings({
                     hidden={!showCrubTechPreset && preset.name === CRUBTECH_PRESET_NAME}
                     title={messages.presets.builtinTooltip(preset.name)}
                   >
-                    {preset.name}
+                    {messages.presets.displayName(preset.name)}
                   </option>
                 ))}
               </optgroup>
