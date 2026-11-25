@@ -8,7 +8,7 @@
 import type { RefObject } from "react";
 import { Plus, Save, Share2, Trash2 } from "lucide-react";
 import { messages } from "@/lib/messages";
-import { CRUBTECH_PRESET_NAME, type BlockPreset } from "@/data/presets";
+import { CRUBTECH_PRESET_NAME, UNSAVED_PRESET_NAME, type BlockPreset } from "@/data/presets";
 import { SupportMode } from "@/types/ui";
 import { ToolbarBuildSettings, type ToolbarBuildSettingsProps } from "@/components/ToolbarBuildSettings";
 import {
@@ -72,6 +72,10 @@ export function ToolbarPresetSettings({
   buildSettingsProps,
 }: ToolbarPresetSettingsProps) {
   const canDeletePreset = activeIdx >= builtInPresetCount && presets.length > builtInPresetCount;
+  // The unsaved preset names the closed list, in muted text. It is no entry to pick, since nothing is kept under it.
+  const unsavedIdx = presets.findIndex(preset => preset.name === UNSAVED_PRESET_NAME);
+  const savedPresets = presets.map((preset, idx) => ({ preset, idx })).slice(builtInPresetCount)
+    .filter(({ idx }) => idx !== unsavedIdx);
 
   return (
     <section ref={toolbarRef} className="bg-card border border-border rounded-md py-1.5 pr-1.5 pl-2">
@@ -82,12 +86,16 @@ export function ToolbarPresetSettings({
           <span className={ACCENT_SMALL_LABEL_TEXT_CLASS}>{messages.presets.label}</span>
           <div className="inline-flex items-center gap-1">
             <select
-              className="bg-input border border-border rounded px-2 h-6 text-foreground text-xs"
+              className={`bg-input border border-border rounded px-2 h-6 text-xs ${activeIdx === unsavedIdx ? "text-muted-foreground" : "text-foreground"}`}
               value={activeIdx}
               onChange={e => selectPreset(Number(e.target.value))}
               title={activePresetBuiltinTooltip}
             >
-              <optgroup label={messages.presets.builtInGroupLabel}>
+              {unsavedIdx >= 0 && (
+                // Disabled as well, for browsers that list hidden options.
+                <option value={unsavedIdx} hidden disabled>{messages.presets.displayName(UNSAVED_PRESET_NAME)}</option>
+              )}
+              <optgroup className="text-foreground" label={messages.presets.builtInGroupLabel}>
                 {presets.slice(0, builtInPresetCount).map((preset, idx) => (
                   <option
                     key={idx}
@@ -99,11 +107,11 @@ export function ToolbarPresetSettings({
                   </option>
                 ))}
               </optgroup>
-              {presets.length > builtInPresetCount && (
-                <optgroup label={messages.presets.customGroupLabel}>
-                  {presets.slice(builtInPresetCount).map((preset, idx) => (
-                    <option key={idx + builtInPresetCount} value={idx + builtInPresetCount}>
-                      {preset.name}
+              {savedPresets.length > 0 && (
+                <optgroup className="text-foreground" label={messages.presets.customGroupLabel}>
+                  {savedPresets.map(({ preset, idx }) => (
+                    <option key={idx} value={idx}>
+                      {messages.presets.displayName(preset.name)}
                     </option>
                   ))}
                 </optgroup>

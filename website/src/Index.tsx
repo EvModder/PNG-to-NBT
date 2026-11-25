@@ -215,9 +215,9 @@ import {
   arePresetBlocksEqual,
   BUILTIN_PRESET_NAMES,
   CRUBTECH_PRESET_NAME,
+  UNSAVED_PRESET_NAME,
   findMatchingBuiltinPresetName,
   getBuiltinPreset,
-  isAutoCustomPresetName,
   type BlockPreset,
 } from "@/data/presets";
 import { ToolbarPresetSettings } from "@/components/ToolbarPresetSettings";
@@ -966,11 +966,7 @@ const Index = () => {
       !areCustomSelectedBlocksEqual(selectedBlocksCustom, savedPresetSnapshot.selectedBlocksCustom, customColors)
     );
   }, [preset.selectedBlocks, preset.blockFallbacks, customColors, selectedBlocksCustom, savedPresetSnapshot]);
-  const currentPresetIsUnsavedAuto = useMemo(
-    () => activeIdx >= BUILTIN_PRESET_NAMES.length && isAutoCustomPresetName(preset.name)
-      && !savedPresetNames.has(preset.name) && presetDirty,
-    [activeIdx, preset.name, presetDirty, savedPresetNames],
-  );
+  const currentPresetIsUnsavedAuto = preset.name === UNSAVED_PRESET_NAME;
 
   const markSavedDeferred = useCallback(() => {
     setSavedPresetSnapshot(null);
@@ -2280,16 +2276,6 @@ const Index = () => {
 
   const customBlocksByBase = useMemo(() => buildCustomBlocksByBase(customColors), [customColors]);
 
-  const getNextCustomPresetName = useCallback((existingPresets: readonly BlockPreset[]): string => {
-    let customName: string = messages.presets.customGroupLabel;
-    const existingNames = new Set(existingPresets.map(existingPreset => existingPreset.name));
-    let suffix = 2;
-    while (existingNames.has(customName)) {
-      customName = `Custom ${suffix++}`;
-    }
-    return customName;
-  }, []);
-
   const applyPresetAndCustomColorUpdate = useCallback((
     nextBlocks: Record<number, string>,
     nextCustomColors: readonly ColorRgb[],
@@ -2314,7 +2300,7 @@ const Index = () => {
       setPresets(prev => [
         ...prev,
         {
-          name: getNextCustomPresetName(prev),
+          name: UNSAVED_PRESET_NAME,
           selectedBlocks: nextBlocks,
           blockFallbacks,
           customColors: normalizedCustomColors.length > 0 ? normalizedCustomColors : undefined,
@@ -2354,7 +2340,6 @@ const Index = () => {
     capturePresetSnapshot,
     customColors,
     selectedBlocksCustom,
-    getNextCustomPresetName,
     markSavedDeferred,
     preset.selectedBlocks,
     preset.blockFallbacks,
@@ -2455,7 +2440,7 @@ const Index = () => {
 
   const createPreset = () => {
     const name = prompt(messages.presets.namePrompt)?.trim();
-    if (!name) return;
+    if (!name || name === UNSAVED_PRESET_NAME) return;
     // If a preset with this name already exists, switch to it
     const existingIdx = presets.findIndex(p => p.name === name);
     if (existingIdx !== -1) {
@@ -2593,12 +2578,14 @@ const Index = () => {
 
   const sharePreset = useCallback(async () => {
     if (presetDirty) {
-      markSavedImmediate();
+      // The unsaved preset is only kept once it has a name.
+      if (currentPresetIsUnsavedAuto) createPreset();
+      else markSavedImmediate();
       return;
     }
     const url = await buildShareUrl(true, activeIdx >= BUILTIN_PRESET_NAMES.length);
     await copyUrlToClipboard(url, messages.presets.copiedUrlAlert);
-  }, [presetDirty, markSavedImmediate, buildShareUrl, activeIdx, copyUrlToClipboard]);
+  }, [presetDirty, currentPresetIsUnsavedAuto, createPreset, markSavedImmediate, buildShareUrl, activeIdx, copyUrlToClipboard]);
 
   const clearImage = () => {
     setAutoPickSupports(false);
@@ -3360,7 +3347,8 @@ const Index = () => {
     [hasMultipleTiles, effectiveSelectedTileCount, layerSplitNbtCount],
   );
   const canCopyImageShareUrl = tileCount === 1 && !!imageColorGrid && imageValid;
-  const presetPrimaryActionTitle = presetDirty ? messages.presets.saveTitle : messages.presets.shareTitle;
+  const presetPrimaryActionTitle = !presetDirty ? messages.presets.shareTitle
+    : currentPresetIsUnsavedAuto ? messages.common.newPresetTitle : messages.presets.saveTitle;
   const hasValidNorthRowShadeFiller =
     northRowFillerCount > 0 && (crubTechControlsActive2LayerSettings || !shadeFillerShadingDisabled);
   const showNorthRowAlignmentInfo =

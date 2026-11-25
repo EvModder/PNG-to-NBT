@@ -59,7 +59,7 @@ export const esCatalog = {
     saveTitle: "Guardar las ediciones actuales de la plantilla",
     shareTitle: "Copiar la URL al portapapeles",
     deleteTitle: "Eliminar la plantilla actual",
-    displayNames: { Fullblock: "Bloque completo", Carpets: "Alfombras" },
+    displayNames: { Fullblock: "Bloque completo", Carpets: "Alfombras", Unsaved: "Sin guardar" },
     builtinTooltips: {
       Fullblock: "Bloques completos rápidos de minar y de alto contraste visual (fáciles de distinguir).",
       Carpets: "Solo alfombras: lo más barato y fácil.",

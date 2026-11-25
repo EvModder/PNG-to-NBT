@@ -3,10 +3,10 @@
  * - BlockPreset
  * - BUILTIN_PRESET_NAMES
  * - CRUBTECH_PRESET_NAME
+ * - UNSAVED_PRESET_NAME
  * - arePresetBlocksEqual()
  * - findMatchingBuiltinPresetName()
  * - getBuiltinPreset()
- * - isAutoCustomPresetName()
  *
  * Callers:
  * - src/Index.tsx
@@ -34,6 +34,11 @@ export interface BlockPreset {
 // - src/Index.tsx
 // - src/components/ToolbarPresetSettings.tsx
 export const CRUBTECH_PRESET_NAME = "CrubTech";
+// The unsaved preset made by editing a built-in one; it is kept only once it is given another name.
+// Callers:
+// - src/Index.tsx
+// - src/components/ToolbarPresetSettings.tsx
+export const UNSAVED_PRESET_NAME = "Unsaved";
 
 // Callers:
 // - src/Index.tsx
@@ -282,9 +287,6 @@ export function arePresetBlocksEqual(
 // - src/Index.tsx
 // - src/lib/codecPreset.ts
 export const getBuiltinPreset = (name: string): BlockPreset | null => Object.hasOwn(BUILTIN_BUILDERS, name) ? BUILTIN_BUILDERS[name]() : null;
-// Callers:
-// - src/Index.tsx
-export const isAutoCustomPresetName = (name: string): boolean => /^Custom(?: \d+)?$/.test(name);
 // Callers:
 // - src/Index.tsx
 export function findMatchingBuiltinPresetName(selectedBlocks: Record<number, string>): string | null {
