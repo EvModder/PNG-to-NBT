@@ -101,6 +101,8 @@ for (const [index, name] of BUILTIN_PRESET_NAMES.entries()) {
   assert(encoded.length < oldLengths[index] * 0.6, `${name}: unexpectedly long preset URL`);
   console.log(`${name}: ${oldLengths[index]} -> ${encoded.length} URL characters`);
 }
+// A user's preset may be named after an inherited object property.
+for (const name of ["constructor", "toString", "__proto__"]) assert.equal(getBuiltinPreset(name), null);
 
 const versions = Object.keys(MINECRAFT_VERSIONS) as FullPreset["minecraftVersion"][];
 const savedVersions = await Promise.all(versions.flatMap(minecraftVersion => [standard, hidden].map(async preset => {

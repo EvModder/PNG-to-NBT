@@ -281,7 +281,7 @@ export function arePresetBlocksEqual(
 // Callers:
 // - src/Index.tsx
 // - src/lib/codecPreset.ts
-export const getBuiltinPreset = (name: string): BlockPreset | null => BUILTIN_BUILDERS[name]?.() ?? null;
+export const getBuiltinPreset = (name: string): BlockPreset | null => Object.hasOwn(BUILTIN_BUILDERS, name) ? BUILTIN_BUILDERS[name]() : null;
 // Callers:
 // - src/Index.tsx
 export const isAutoCustomPresetName = (name: string): boolean => /^Custom(?: \d+)?$/.test(name);
