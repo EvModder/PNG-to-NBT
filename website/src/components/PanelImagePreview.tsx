@@ -24,6 +24,9 @@ import {
 
 type PlacementWarningKind = Parameters<typeof messages.preview.placementWarning>[0];
 
+// The margin and the space after each stat make up the gap between them.
+const PREVIEW_STAT_CLASS = "mr-[0.8em] whitespace-nowrap text-foreground";
+
 type ListedBlocks = { before: string; blocks: readonly string[]; after: string; summary: string };
 
 type PreviewWarning = {
@@ -672,19 +675,16 @@ export function PanelImagePreview({
 
       {showUsageInfo && (
         <div className="mt-2 space-y-1">
-          <div className="flex gap-3 text-[11px] text-muted-foreground flex-wrap items-center">
-            <span>
-              <strong className="text-foreground">{messages.preview.uniqueColorCount(numUniqueColorShadesForPart)}</strong>
-            </span>
+          {/* Real spaces between the stats, so the row copies as one line. */}
+          <div className="text-[11px]">
+            <strong className={PREVIEW_STAT_CLASS}>{messages.preview.uniqueColorCount(numUniqueColorShadesForPart)}</strong>{" "}
             {/* A final count of one block per color, and nothing else, adds nothing. */}
             {(materialsPending || materialBreakdown.supports.length + materialBreakdown.fillers.length > 0
               || materialBreakdown.colorBlocks.length !== numUniqueColorShadesForPart) && (
-              <span>
-                <strong className="text-foreground cursor-help"
-                  title={materialsPending ? messages.preview.materialCountPending : messages.preview.materialBreakdown(materialBreakdown)}>
-                  {messages.preview.materialCount(materialCount, materialsPending)}
-                </strong>
-              </span>
+              <strong className={`${PREVIEW_STAT_CLASS} cursor-help`}
+                title={materialsPending ? messages.preview.materialCountPending : messages.preview.materialBreakdown(materialBreakdown)}>
+                {messages.preview.materialCount(materialCount, materialsPending)}
+              </strong>
             )}
           </div>
           {showRangeControls && (
