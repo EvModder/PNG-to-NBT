@@ -299,6 +299,8 @@ type AnalysisProgress = {
 };
 type TileAnalysisPhase = "generating" | "fillerAnalysis";
 
+// One array for every preset without custom colors, so that effects keyed on them do not rerun each render.
+const EMPTY_CUSTOM_COLORS: ColorRgb[] = [];
 const EMPTY_USED_SHADES_BY_COLOR_KEY = new Map<ColorRefKey, Set<Shade>>();
 const EMPTY_USED_COLOR_KEYS = new Set<ColorRefKey>();
 const EMPTY_FILLER_ROLE_COUNTS = new Map<FillerRole, number>();
@@ -922,7 +924,7 @@ const Index = () => {
     preset: BlockPreset;
     savedSnapshot: typeof savedPresetSnapshot;
   } | null>(null);
-  const activePresetCustomColors = preset.customColors ?? [];
+  const activePresetCustomColors = preset.customColors ?? EMPTY_CUSTOM_COLORS;
   const activePresetCustomSelectedBlocks = useMemo(
     () => normalizeCustomSelectedBlocks(activePresetCustomColors, preset.selectedBlocksCustom),
     [activePresetCustomColors, preset.selectedBlocksCustom],
