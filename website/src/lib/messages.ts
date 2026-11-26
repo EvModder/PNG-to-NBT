@@ -605,11 +605,15 @@ export const messages = {
     uniqueColorCount(count: number): string {
       return formatPlural(catalog.preview.uniqueColorCount, count);
     },
-    blockTypeCount(count: number): string {
-      return formatPlural(catalog.preview.blockTypeCount, count);
+    // A lower bound has no singular: "1+ materials".
+    materialCount(count: number, atLeast = false): string {
+      return atLeast ? formatTemplate(catalog.preview.materialCount.other, { count: `${count}+` }) : formatPlural(catalog.preview.materialCount, count);
     },
-    voidShadowCount(count: number): string {
-      return formatPlural(catalog.preview.voidShadowCount, count);
+    materialCountPending: catalog.preview.materialCountPending,
+    // Only the kinds that are used.
+    materialBreakdown(materials: Record<"colorBlocks" | "supports" | "fillers", string[]>): string {
+      return (["colorBlocks", "supports", "fillers"] as const).filter(kind => materials[kind].length > 0)
+        .map(kind => formatTemplate(catalog.preview.materialBreakdown[kind], { count: materials[kind].length, blocks: materials[kind].join(", ") })).join("\n\n");
     },
     rangeButtonLabel(isStepRangeMode: boolean, isRowRangeMode: boolean): string {
       return isStepRangeMode ? catalog.preview.stepRangeButton : isRowRangeMode ? catalog.preview.rowRangeButton : catalog.preview.columnRangeButton;

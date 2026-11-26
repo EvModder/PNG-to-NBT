@@ -136,11 +136,13 @@ import {
   hasAssignedColorBlock,
   normalizeBlockId,
   resolveAssignedColorBlock,
+  resolveExportBlockName,
   sanitizeUserBlockEntry,
   type ColorBlockSelections,
 } from "@/lib/blockId";
 import { getColorRefKey, parseColorRefKey, type ColorRefKey } from "@/lib/colorRefs";
 import {
+  buildFillerAssignmentMap,
   createFillerAssignments,
   getSupportModeFillerRoles,
   isCrubTechBreakableValid,
@@ -148,6 +150,7 @@ import {
   isFillerDisabled,
   isShadeFillerDisabled,
   isWaterSideSupportFillerValid,
+  resolveAssignedFillerName,
 } from "@/lib/fillerRules";
 import {
   LOCALE_BROWSER,
@@ -3556,6 +3559,46 @@ const Index = () => {
     return { supportChoiceWarning, placementWarnings };
   }, [imageValid, activeOutputTileAnalyses, checkPlacements, buildSelections, uiFillerAssignments, minecraftVersion, hasCurrentMaterialAnalysis, usedColorKeys]);
 
+  // Until the materials are counted, the image alone tells which colors the selected tiles build.
+  const selectionImageStats = useMemo(
+    () => (selectedTileCount ? aggregateDerivedImageStats(effectiveSelectedTileIndices.flatMap(index => tileImageStats[index] ?? [])) : derivedImageStats),
+    [selectedTileCount, effectiveSelectedTileIndices, tileImageStats, derivedImageStats],
+  );
+  // Supports and fillers are only known once counted.
+  // Until then count the blocks of the image's colors, which may share one block (a log's top and side, or a custom color) or have none.
+  const materialBreakdown = useMemo(() => {
+    const blocksOfColors = (colorKeys: number[]) => new Set(colorKeys.flatMap(key => {
+      const block = resolveAssignedColorBlock(parseColorRefKey(key), buildSelections);
+      return block ? normalizeBlockId(resolveExportBlockName(block)) : [];
+    }));
+    const materials: Record<"colorBlocks" | "supports" | "fillers", string[]> = { colorBlocks: [], supports: [], fillers: [] };
+    if (!hasCurrentMaterialAnalysis) {
+      materials.colorBlocks = [...blocksOfColors([...(selectionImageStats?.usedShadesByColorKey.keys() ?? [])].filter(key => key !== getColorRefKey({ id: TRANSPARENCY_BASE_INDEX, isCustom: false })
+        || shouldIncludeTransparentBlocks(transparentBlockMapping, selectionImageStats!.hasTransparency, effectiveBuildMode)))];
+      return materials;
+    }
+    const { blockCounts, colorCounts, fillerRoleCounts } = materialCountsDisplayView;
+    const colorBlocks = blocksOfColors(Object.keys(colorCounts).filter(key => colorCounts[key] > 0).map(Number));
+    const assignments = buildFillerAssignmentMap(uiFillerAssignments);
+    const blocksOf = (hasRole: (role: FillerRole) => boolean) => new Set([...fillerRoleCounts].flatMap(([role, count]) =>
+      count > 0 && hasRole(role) ? normalizeBlockId(resolveAssignedFillerName(assignments, role) ?? "") : []));
+    // A noobline in one level line, as in every flat or Northline build, can stay on the platform between maps.
+    const nooblineStays = activeOutputTileAnalyses.every(tile => !tile.supportShape || getCachedShapeNooblineIsSingleY(tile.supportShape));
+    const isNoobline = (role: FillerRole) => nooblineStays && role.startsWith("shade_north_row");
+    const uses = { colorBlocks, supports: blocksOf(role => !role.startsWith("shade_")), fillers: blocksOf(role => role.startsWith("shade_") && !isNoobline(role)) };
+    const noobline = blocksOf(isNoobline), kinds = Object.keys(uses) as (keyof typeof uses)[];
+    // A block is listed under each of its uses, or as a support if none is known.
+    // A noobline that stays is assumed, like the platform: a block that is nothing else is not listed.
+    for (const [block, count] of Object.entries(blockCounts)) {
+      if (count <= 0) continue;
+      const used = kinds.filter(kind => uses[kind].has(block));
+      for (const kind of used.length || noobline.has(block) ? used : ["supports" as const]) materials[kind].push(block);
+    }
+    for (const blocks of Object.values(materials)) blocks.sort();
+    return materials;
+  }, [hasCurrentMaterialAnalysis, materialCountsDisplayView, uiFillerAssignments, selectionImageStats, transparentBlockMapping, effectiveBuildMode, buildSelections,
+    activeOutputTileAnalyses]);
+
   // Keep small-image notices and counts together; larger jobs use their live loading state.
   const previewAnalysisDisplay = useHeldValueWhilePending(
     {
@@ -3577,9 +3620,9 @@ const Index = () => {
       imageHasWater,
       showVsFillersInPreviewToggle,
       showUsageInfo: !!paletteUsageInfo && imageValid,
-      numUniqueColorShadesForPart: selectedTileMaterialNeedStats?.numUniqueColorShadesForPart ?? (paletteUsageInfo?.uniqueShadeCount ?? 0),
-      numColorBlockTypesForPart: Object.values(materialCountsDisplayView.colorCounts).filter(count => count > 0).length,
-      vsFillerSpotCount,
+      numUniqueColorShadesForPart: selectedTileMaterialNeedStats?.numUniqueColorShadesForPart ?? (selectionImageStats?.paletteUsageInfo.uniqueShadeCount ?? 0),
+      materialBreakdown,
+      materialsPending: !hasCurrentMaterialAnalysis,
     },
     holdResolvedMaterialUi,
   );

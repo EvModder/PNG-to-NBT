@@ -109,6 +109,7 @@ export interface ColorBlockSelections {
 }
 
 // Callers:
+// - src/Index.tsx
 // - src/api/generateTile.ts
 // - src/lib/blockSupport.ts
 // - src/lib/fillerRules.ts

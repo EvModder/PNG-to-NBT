@@ -440,14 +440,12 @@ export const enCatalog = {
       one: "{count} unique color",
       other: "{count} unique colors",
     } as PluralForms,
-    blockTypeCount: {
-      one: "{count} block type",
-      other: "{count} block types",
+    materialCount: {
+      one: "{count} material",
+      other: "{count} materials",
     } as PluralForms,
-    voidShadowCount: {
-      one: "{count} VS-filler spot",
-      other: "{count} VS-filler spots",
-    } as PluralForms,
+    materialCountPending: "Supports and fillers are still being counted",
+    materialBreakdown: { colorBlocks: "Color blocks ({count}):\n{blocks}", supports: "Supports ({count}):\n{blocks}", fillers: "Fillers ({count}):\n{blocks}" },
     stepRangeButton: "Step range",
     columnRangeButton: "Column range",
     rowRangeButton: "Row range",

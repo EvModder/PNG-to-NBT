@@ -388,7 +388,6 @@ type DerivedImageStats = {
   hasTransparency: boolean;
   paletteUsageInfo: {
     uniqueShadeCount: number;
-    uniqueBaseColorCount: number;
   };
   usedShadesByColorKey: Map<ColorRefKey, Set<Shade>>;
 };
@@ -407,7 +406,6 @@ function summarizeUsedShadesByColorKey(
   let hasOnlyFlatLand = true;
   let hasTransparency = false;
   let uniqueShadeCount = 0;
-  let uniqueBaseColorCount = 0;
 
   for (const [colorKey, shades] of usedShadesByColorKey) {
     const color = parseColorRefKey(colorKey);
@@ -427,14 +425,13 @@ function summarizeUsedShadesByColorKey(
       continue;
     }
 
-    ++uniqueBaseColorCount;
     uniqueShadeCount += shades.size;
   }
 
   return {
     hasOnlyFlatLand,
     hasTransparency,
-    paletteUsageInfo: { uniqueShadeCount, uniqueBaseColorCount },
+    paletteUsageInfo: { uniqueShadeCount },
   };
 }
 

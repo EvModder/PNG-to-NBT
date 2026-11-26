@@ -88,8 +88,9 @@ type PanelImagePreviewProps = {
   busyText: string | null;
   showUsageInfo: boolean;
   numUniqueColorShadesForPart: number;
-  numColorBlockTypesForPart: number;
-  vsFillerSpotCount: number;
+  materialBreakdown: Record<"colorBlocks" | "supports" | "fillers", string[]>;
+  // The supports and fillers are not counted yet.
+  materialsPending: boolean;
   showRangeControls: boolean;
   showTileSelection: boolean;
   tileRows: number;
@@ -355,8 +356,8 @@ export function PanelImagePreview({
   busyText,
   showUsageInfo,
   numUniqueColorShadesForPart,
-  numColorBlockTypesForPart,
-  vsFillerSpotCount,
+  materialBreakdown,
+  materialsPending,
   showRangeControls,
   showTileSelection,
   tileRows,
@@ -410,6 +411,9 @@ export function PanelImagePreview({
     tile?.setAttribute("data-hovered", "");
     hoveredTileRef.current = tile;
   }
+
+  // A block with several uses is listed under each, and counts once.
+  const materialCount = new Set(Object.values(materialBreakdown).flat()).size;
 
   return (
     <section className="bg-card border border-border rounded-md p-2">
@@ -669,17 +673,17 @@ export function PanelImagePreview({
       {showUsageInfo && (
         <div className="mt-2 space-y-1">
           <div className="flex gap-3 text-[11px] text-muted-foreground flex-wrap items-center">
-            {numUniqueColorShadesForPart > numColorBlockTypesForPart && (
-              <span>
-                <strong className="text-foreground">{messages.preview.uniqueColorCount(numUniqueColorShadesForPart)}</strong>
-              </span>
-            )}
             <span>
-              <strong className="text-foreground">{messages.preview.blockTypeCount(numColorBlockTypesForPart)}</strong>
+              <strong className="text-foreground">{messages.preview.uniqueColorCount(numUniqueColorShadesForPart)}</strong>
             </span>
-            {vsFillerSpotCount > 0 && (
+            {/* A final count of one block per color, and nothing else, adds nothing. */}
+            {(materialsPending || materialBreakdown.supports.length + materialBreakdown.fillers.length > 0
+              || materialBreakdown.colorBlocks.length !== numUniqueColorShadesForPart) && (
               <span>
-                <strong className="text-foreground">{messages.preview.voidShadowCount(vsFillerSpotCount)}</strong>
+                <strong className="text-foreground cursor-help"
+                  title={materialsPending ? messages.preview.materialCountPending : messages.preview.materialBreakdown(materialBreakdown)}>
+                  {messages.preview.materialCount(materialCount, materialsPending)}
+                </strong>
               </span>
             )}
           </div>

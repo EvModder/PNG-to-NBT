@@ -238,6 +238,7 @@ export function isWaterSideSupportFillerValid(fillerBlock: string): boolean {
 }
 
 // Callers:
+// - src/Index.tsx
 // - src/lib/nbtExport.ts
 // - src/lib/placementWarnings.ts
 // - src/lib/previewImageEdits.ts
@@ -251,6 +252,7 @@ export function buildFillerAssignmentMap(assignments: readonly FillerAssignment[
 }
 
 // Callers:
+// - src/Index.tsx
 // - src/lib/shapeAnalysis.ts
 // - src/lib/shapeModel.ts
 export function resolveAssignedFillerName(assignments: ReadonlyMap<FillerRole, string>, role: FillerRole): string | null {
