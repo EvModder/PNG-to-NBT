@@ -6,6 +6,7 @@
  * - StaircaseInternalBuildMode
  * - TransparentPlacementBuildMode
  * - buildStaircaseBlocks()
+ * - planWorldMinY()
  * - buildTransparentStaircaseBlocks()
  * - buildInclineBlocks()
  * - addStaircaseWaterConvenienceFillers()
@@ -66,7 +67,6 @@ export function buildStaircaseBlocks(
   colorGrid: ColorGrid,
   omitWater: boolean,
   topAlignedWater: boolean,
-  buildAtWorldMinY: boolean,
 ): ShapeBlock[] {
   const blocks: ShapeBlock[] = [];
   const baseY = 64;
@@ -124,10 +124,10 @@ export function buildStaircaseBlocks(
             addVoidShadowFiller(x, colorY + 1, z - 1);
             break;
           case Shade.Flat:
-            if (!buildAtWorldMinY) addVoidShadowFiller(x, north.y, z - 1);
+            addVoidShadowFiller(x, north.y, z - 1);
             break;
           case Shade.Light:
-            if (buildAtWorldMinY || (topRowHasNorthlineFiller && z === 0)) colorY = north.y + 1;
+            if (topRowHasNorthlineFiller && z === 0) colorY = north.y + 1;
             break;
           // Shade.Darkest is unreachable: it never survives color conversion.
           default:
@@ -165,6 +165,59 @@ export function buildStaircaseBlocks(
   }
 
   return blocks;
+}
+
+// At the world's lowest Y, a block with nothing to its north renders flat.
+// Flat pixels there need no shade filler; light ones have to sit one block higher, together with the strand south of them.
+// Returns the blocks to raise and the fillers to leave out, or null if a light pixel stays lowest regardless.
+// Callers:
+// - src/lib/shapeGeneration.ts
+export function planWorldMinY(blocks: readonly ShapeBlock[]): { raised: Set<ShapeBlock>; fillers: ShapeBlock[] } | null {
+  const raised = new Set<ShapeBlock>();
+  const isPixel = ({ ref }: ShapeBlock) => ref.kind === "color" && !ref.color.fillerRole;
+  const scan = () => {
+    const y = (block: ShapeBlock) => block.y + (raised.has(block) ? 1 : 0);
+    let minY = Infinity;
+    for (const block of blocks) minY = Math.min(minY, y(block));
+    const lowest = new Map<ColumnCoordKey, ShapeBlock>();
+    for (const block of blocks) {
+      const { ref } = block;
+      if (y(block) !== minY || ref.kind !== "color" || ref.color.fillerRole || isWaterColor(ref.color) || ref.color.shade === Shade.Dark) continue;
+      lowest.set(toColumnCoordKey(block.x, block.z - 1), block);
+    }
+    // A column holding only the south pixel's filler is as empty as the void, once that filler is gone.
+    const north = new Map<ColumnCoordKey, ShapeBlock | null>();
+    for (const block of blocks) {
+      const key = toColumnCoordKey(block.x, block.z);
+      if (lowest.has(key)) north.set(key, north.has(key) ? null : block);
+    }
+    const light: ShapeBlock[] = [], fillers: ShapeBlock[] = [];
+    for (const [key, pixel] of lowest) {
+      const block = north.get(key);
+      if (pixel.ref.kind === "color" && pixel.ref.color.shade === Shade.Light) {
+        if (block === undefined) light.push(pixel);
+      } else if (block?.ref.kind === "filler" && y(block) === minY) fillers.push(block);
+    }
+    return { light, fillers };
+  };
+
+  const first = scan();
+  if (!first.light.length) return { raised, fillers: first.fillers };
+  const rows = new Map<ColumnCoordKey, ShapeBlock[]>();
+  const columns = new Set(first.light.map(pixel => pixel.x));
+  for (const block of blocks) {
+    if (!columns.has(block.x)) continue;
+    const key = toColumnCoordKey(block.x, block.z);
+    if (!rows.has(key)) rows.set(key, []);
+    rows.get(key)!.push(block);
+  }
+  for (const { x, z } of first.light) {
+    for (let row = rows.get(toColumnCoordKey(x, z)); row?.some(isPixel); row = rows.get(toColumnCoordKey(x, row[0].z + 1))) {
+      for (const block of row) raised.add(block);
+    }
+  }
+  const second = scan();
+  return second.light.length ? null : { raised, fillers: second.fillers };
 }
 
 // Callers:

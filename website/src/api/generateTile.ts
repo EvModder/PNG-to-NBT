@@ -158,6 +158,7 @@ function plural(forms: string | { one?: string; other: string }, count: number):
 // Published codes, kept apart from the internal kind names so that those can be renamed.
 const PLACEMENT_CODES: Record<ReturnType<typeof getPlacementWarnings>[number]["kind"], string> = {
   missingSupport: "PLACEMENT_MISSING_SUPPORT", shelfSupport: "PLACEMENT_SHELF_SUPPORT", falling: "PLACEMENT_FALLING",
+  worldMinYSupport: "PLACEMENT_WORLD_MIN_Y_SUPPORT",
   attachmentSupport: "PLACEMENT_ATTACHMENT_SUPPORT", scaffoldSupportFiller: "PLACEMENT_SCAFFOLD_SUPPORT_FILLER",
   scaffoldConnection: "PLACEMENT_SCAFFOLD_CONNECTION", supportMode: "PLACEMENT_SUPPORT_MODE", supportBlock: "PLACEMENT_SUPPORT_BLOCK",
   autoSupport: "PLACEMENT_AUTO_SUPPORT", transparentSupport: "PLACEMENT_TRANSPARENT_SUPPORT", invalidSupport: "PLACEMENT_INVALID_SUPPORT",
@@ -287,7 +288,7 @@ export async function generateTile(request: GenerateTileRequest): Promise<Genera
     flatModeBehavior: derived.flatModeBehavior, layerGap: options.layerGap, paletteSeed, partyMinHeight: options.partyMinHeight,
     enableWaterConvenience: options.support !== SupportMode.None }) : null;
   options.buildAtWorldMinY &&= getBuildAtWorldMinYEligibleForBuildMode(
-    [{ ...base!, tile: { colorGrid }, flatModeBehavior: derived.flatModeBehavior }], mode, options.assumeSupportFloor);
+    [{ ...base!, flatModeBehavior: derived.flatModeBehavior }], mode, options.assumeSupportFloor);
   requireInput(mode !== BuildMode.Flat || base?.isFlatShape, "This tile cannot use flat mode; specify a compatible generation mode");
   requireInput(mode !== BuildMode.Flat || derived.flatModeBehavior !== FlatModeBehavior.ToggleableBuildAtWorldMinY
     || options.buildAtWorldMinY, "Flat mode requires buildAtWorldMinY for this tile");

@@ -18,7 +18,7 @@ import { ShapePartType, type GeneratedShape, type ShapeCell, type ShapeColorRef,
 import { MAP_SIZE, isTransparentColor, isWaterColor } from "@/utils/color";
 import { createHashState, getHashId, mixUint32 } from "@/utils/hash";
 import type { WaterDrops } from "./colorGridAnalysis";
-import { parseShapeCoordKey, toShapeCoordKey } from "./shapeModel";
+import { NO_SUPPORT_FLOORS, parseShapeCoordKey, toShapeCoordKey } from "./shapeModel";
 import { buildSuppressStepPhases } from "./suppressSteps";
 import {
   COLUMN_COORD_Z_SIZE, getWaterDepth, isWaterBlock, makeFillerBlock, parseColumnCoordKey, toColumnCoordKey, type ColumnCoordKey,
@@ -31,7 +31,7 @@ import {
 import {
   addStaircaseWaterConvenienceFillers, applyColumnYOffsets, applyStaircaseVariantGroupPostProcess, applyStaircaseVariantParty,
   applyStaircaseVariantValley, buildBelowPlatformWaterBlocks, buildInclineBlocks, buildStaircaseBlocks, buildTransparentStaircaseBlocks,
-  getStaircaseClassicColumnOffsets, getStaircaseSouthlineColumnOffsets, type StaircaseInternalBuildMode,
+  getStaircaseClassicColumnOffsets, getStaircaseSouthlineColumnOffsets, planWorldMinY, type StaircaseInternalBuildMode,
   type TransparentPlacementBuildMode,
 } from "./shapeBlocksStaircase";
 import { getSupportedStepHeights } from "./mixedStepHeights";
@@ -48,6 +48,10 @@ interface RawShapePart {
   bounds: ShapeBounds;
   supportFloorYs: ReadonlySet<number>;
   suppressedTransparentVsCollisionCount: number;
+  worldMinY?: GeneratedShape["worldMinY"];
+  regroupsAtWorldMinY?: boolean;
+  // The lowest blocks sit at the world's lowest Y, with their shade fillers left out.
+  atWorldMinY?: boolean;
 }
 
 type StepPhasePartsBuildResult = {
@@ -174,6 +178,7 @@ function mixString(state: ReturnType<typeof createHashState>, value: string): vo
 function getGeneratedShapeSignatureId(shape: GeneratedShape): GeneratedShapeSignatureId {
   const state = createHashState();
   mixString(state, shape.partType);
+  mixUint32(state, shape.regroupsAtWorldMinY ? 1 : 0);
   mixString(state, shape.splitExportNames?.[0] ?? "");
   mixString(state, shape.splitExportNames?.[1] ?? "");
   mixUint32(state, shape.suppressedTransparentVsCollisionCount);
@@ -766,9 +771,8 @@ function getCachedRawParts(cache: GridShapeCache, keyId: ShapeCacheKeyId, build:
   return parts;
 }
 
-function getStaircaseBaseCacheKey(excludeWater: boolean, topAlignedWater: boolean, buildAtWorldMinY: boolean): number {
-  // Three water modes, each with two world-height modes.
-  return ((excludeWater ? 2 : topAlignedWater ? 1 : 0) << 1) | (buildAtWorldMinY ? 1 : 0);
+function getStaircaseBaseCacheKey(excludeWater: boolean, topAlignedWater: boolean): number {
+  return excludeWater ? 2 : topAlignedWater ? 1 : 0;
 }
 
 function getCachedStaircaseBaseBlocks(
@@ -776,12 +780,11 @@ function getCachedStaircaseBaseBlocks(
   cache: GridShapeCache,
   excludeWater: boolean,
   topAlignedWater: boolean,
-  buildAtWorldMinY: boolean,
 ): ShapeBlock[] {
-  const cacheKey = getStaircaseBaseCacheKey(excludeWater, topAlignedWater, buildAtWorldMinY);
+  const cacheKey = getStaircaseBaseCacheKey(excludeWater, topAlignedWater);
   const cached = cache.staircaseBaseBlocks.get(cacheKey);
   if (cached) return cached;
-  const blocks = buildStaircaseBlocks(colorGrid, excludeWater, topAlignedWater, buildAtWorldMinY);
+  const blocks = buildStaircaseBlocks(colorGrid, excludeWater, topAlignedWater);
   cache.staircaseBaseBlocks.set(cacheKey, blocks);
   return blocks;
 }
@@ -791,14 +794,15 @@ function getStaircaseVariantCacheKey(
   paletteSeed: number,
   excludeWater: boolean,
   topAlignedWater: boolean,
-  buildAtWorldMinY: boolean,
   partyMinHeight: boolean,
+  raiseForWorldMinY: boolean,
 ): string {
   return [
-    getStaircaseBaseCacheKey(excludeWater, topAlignedWater, buildAtWorldMinY),
+    getStaircaseBaseCacheKey(excludeWater, topAlignedWater),
     buildMode,
     buildModeUsesPaletteSeed(buildMode) ? paletteSeed : 0,
     buildMode === BuildMode.StaircaseParty && partyMinHeight ? 1 : 0,
+    raiseForWorldMinY ? 1 : 0,
   ].join("|");
 }
 
@@ -809,17 +813,18 @@ function getCachedStaircaseVariantBlocks(
   paletteSeed: number,
   waterDrops?: WaterDrops,
   topAlignedWater = false,
-  buildAtWorldMinY = false,
   partyMinHeight = false,
+  // Group only: raise before grouping, so that neighbors follow.
+  raiseForWorldMinY = false,
 ): ShapeBlock[] {
   const excludeWater = waterDrops !== undefined;
-  const key = getStaircaseVariantCacheKey(buildMode, paletteSeed, excludeWater, topAlignedWater, buildAtWorldMinY, partyMinHeight);
+  const key = getStaircaseVariantCacheKey(buildMode, paletteSeed, excludeWater, topAlignedWater, partyMinHeight, raiseForWorldMinY);
   const cached = cache.staircaseVariantBlocks.get(key);
   if (cached) return cached;
 
   const baseBlocks = buildMode === BuildMode.StaircaseGroup
-    ? getCachedStaircaseVariantBlocks(colorGrid, cache, BuildMode.StaircaseValley, paletteSeed, waterDrops, topAlignedWater, buildAtWorldMinY)
-    : getCachedStaircaseBaseBlocks(colorGrid, cache, excludeWater, topAlignedWater, buildAtWorldMinY);
+    ? getCachedStaircaseVariantBlocks(colorGrid, cache, BuildMode.StaircaseValley, paletteSeed, waterDrops, topAlignedWater)
+    : getCachedStaircaseBaseBlocks(colorGrid, cache, excludeWater, topAlignedWater);
   // Northline leaves the base untouched; per-shape changes operate on a separate clone.
   const blocks = buildMode === BuildMode.StaircaseNorthline ? baseBlocks : cloneShapeBlocks(baseBlocks);
   switch (buildMode) {
@@ -836,6 +841,7 @@ function getCachedStaircaseVariantBlocks(
       applyStaircaseVariantValley(blocks, colorGrid, cache, excludeWater);
       break;
     case BuildMode.StaircaseGroup:
+      if (raiseForWorldMinY) for (const block of planWorldMinY(blocks)?.raised ?? []) ++block.y;
       applyStaircaseVariantGroupPostProcess(blocks, colorGrid, cache, excludeWater);
       break;
     case BuildMode.StaircaseParty:
@@ -847,6 +853,14 @@ function getCachedStaircaseVariantBlocks(
 
   cache.staircaseVariantBlocks.set(key, blocks);
   return blocks;
+}
+
+// Each pixel's height above the lowest one, once the given blocks are raised by one.
+function getRaisedPixelHeights(blocks: readonly ShapeBlock[], raised: ReadonlySet<ShapeBlock>): Map<ColumnCoordKey, number> {
+  const pixels = blocks.filter(({ ref }) => ref.kind === "color" && !ref.color.fillerRole);
+  const getY = (pixel: ShapeBlock) => pixel.y + Number(raised.has(pixel));
+  const minY = pixels.reduce((lowest, pixel) => Math.min(lowest, getY(pixel)), Infinity);
+  return new Map(pixels.map(pixel => [toColumnCoordKey(pixel.x, pixel.z), getY(pixel) - minY]));
 }
 
 function getCachedStaircaseParts(
@@ -877,7 +891,12 @@ function getCachedStaircaseParts(
       return [buildShapePart(blocks)];
     }
 
-    const blocks = cloneShapeBlocks(getCachedStaircaseVariantBlocks(colorGrid, cache, sourceBuildMode, paletteSeed, waterDrops, topAlignedWater, buildAtWorldMinY, partyMinHeight));
+    // Party keeps its heights free, and water below a platform is the lowest part of a build.
+    const usesWorldMinY = !belowPlatformWater && buildMode !== BuildMode.StaircaseParty;
+    const getVariant = (mode: StaircaseInternalBuildMode, raise = false) =>
+      getCachedStaircaseVariantBlocks(colorGrid, cache, mode, paletteSeed, waterDrops, topAlignedWater, partyMinHeight, raise);
+    const groupRaises = usesWorldMinY && buildMode === BuildMode.StaircaseGroup && !!planWorldMinY(getVariant(BuildMode.StaircaseValley))?.raised.size;
+    let blocks = cloneShapeBlocks(getVariant(sourceBuildMode, groupRaises && buildAtWorldMinY));
     const waterConvenienceFillerCandidates =
       belowPlatformWater || sourceBuildMode === BuildMode.StaircaseParty || topAlignedWater || !enableWaterConvenience
         ? []
@@ -891,6 +910,32 @@ function getCachedStaircaseParts(
       const classicOffsets = getStaircaseClassicColumnOffsets(blocks);
       applyColumnYOffsets(blocks, classicOffsets);
       applyColumnYOffsets(waterConvenienceFillerCandidates, classicOffsets);
+    }
+
+    const plan = usesWorldMinY ? planWorldMinY(blocks) : undefined;
+    const atWorldMinY = buildAtWorldMinY && !!plan;
+    let regroupsAtWorldMinY = false;
+    let worldMinY: GeneratedShape["worldMinY"] = plan === null ? { blocked: true }
+      : plan && { saves: plan.fillers.some(filler => filler.z >= 0), raises: plan.raised.size > 0 || groupRaises };
+    if (plan && atWorldMinY) {
+      const raisedColumns = new Set<number>();
+      for (const block of plan.raised) {
+        ++block.y;
+        raisedColumns.add(toColumnCoordKey(block.x, block.z));
+      }
+      for (const candidate of waterConvenienceFillerCandidates) if (raisedColumns.has(toColumnCoordKey(candidate.x, candidate.z))) ++candidate.y;
+      const saved = new Set(plan.fillers);
+      blocks = blocks.filter(block => !saved.has(block));
+    } else if (groupRaises && !buildAtWorldMinY) {
+      // Grouping after the raise decides what building there gains.
+      worldMinY = getCachedStaircaseParts(colorGrid, cache, buildMode, paletteSeed, waterDrops, topAlignedWater, enableWaterConvenience, true,
+        includeTransparentBlocks, transparentPlacementMode, partyMinHeight)[0].worldMinY;
+      // Any other mode with these blocks only raises them there. Regrouping can build something else, or build where that cannot.
+      const regrouped = getVariant(buildMode, true), regroupedPlan = planWorldMinY(regrouped);
+      if (regroupedPlan) {
+        const heights = getRaisedPixelHeights(regrouped, regroupedPlan.raised), raisedHeights = plan && getRaisedPixelHeights(blocks, plan.raised);
+        regroupsAtWorldMinY = !raisedHeights || [...heights].some(([column, height]) => raisedHeights.get(column) !== height);
+      }
     }
 
     if (belowPlatformWater) {
@@ -915,7 +960,12 @@ function getCachedStaircaseParts(
       blocks.push(...transparentResult.blocks);
       suppressedTransparentVsCollisionCount = transparentResult.suppressedTransparentVsCollisionCount;
     }
-    return [buildShapePart(blocks, waterConvenienceFillerCandidates, true, undefined, [], suppressedTransparentVsCollisionCount)];
+    return [{
+      ...buildShapePart(blocks, waterConvenienceFillerCandidates, true, undefined, [], suppressedTransparentVsCollisionCount),
+      worldMinY: worldMinY && Object.values(worldMinY).some(Boolean) ? worldMinY : undefined,
+      atWorldMinY,
+      regroupsAtWorldMinY,
+    }];
   });
 }
 
@@ -1078,6 +1128,12 @@ function addEnvironmentalBlocks(part: RawShapePart, palette: NonNullable<ReturnT
   };
 }
 
+// Nothing can be placed or assumed below the world's lowest Y.
+function removeFloor(part: RawShapePart): RawShapePart {
+  const aboveFloor = <T extends { y: number }>(entries: T[]) => entries.filter(entry => !part.supportFloorYs.has(entry.y));
+  return { ...part, blocks: aboveFloor(part.blocks), fillerCandidates: aboveFloor(part.fillerCandidates), supportFloorYs: NO_SUPPORT_FLOORS };
+}
+
 function spaceSuppressStepParts(parts: RawShapePart[], { minimum, uniform, keepExtras }: SuppressStepSpacing, environmental = false): RawShapePart[] {
   const phases = parts.filter(part => part.suppressStepIndex !== undefined).map(part => {
     const floor = Math.min(...part.supportFloorYs) + 1;
@@ -1136,7 +1192,8 @@ function getGeneratedShape(
   if (cached) return cached;
 
   const rawParts = buildRawShapeParts(colorGrid, cache, options);
-  const environmentalParts = environmentalPalette ? rawParts.map(part => addEnvironmentalBlocks(part, environmentalPalette)) : rawParts;
+  const environmentalParts = (environmentalPalette ? rawParts.map(part => addEnvironmentalBlocks(part, environmentalPalette)) : rawParts)
+    .map(part => part.atWorldMinY ? removeFloor(part) : part);
   const parts = (stepSpacing ? spaceSuppressStepParts(environmentalParts, stepSpacing, !!environmentalPalette) : environmentalParts).map(finalizeShapePart);
   const splitExportNames =
     buildMode === BuildMode.SuppressSplitRow
@@ -1153,6 +1210,9 @@ function getGeneratedShape(
         ? ShapePartType.SuppressStepPhases
         : ShapePartType.SingleColumn,
     splitExportNames,
+    ...(rawParts[0]?.worldMinY ? { worldMinY: rawParts[0].worldMinY } : {}),
+    ...(rawParts[0]?.regroupsAtWorldMinY ? { regroupsAtWorldMinY: true } : {}),
+    ...(rawParts[0]?.atWorldMinY ? { atWorldMinY: true } : {}),
     suppressedTransparentVsCollisionCount: rawParts.reduce(
       (sum, part) => sum + part.suppressedTransparentVsCollisionCount,
       0,

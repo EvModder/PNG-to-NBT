@@ -25,7 +25,7 @@ import type { GeneratedShape, ShapeCell, ShapeColorRef, ShapePart } from "@/type
 
 // Display order. true: error (red); false: reminder (yellow).
 const SUPPORT_KINDS = {
-  missingSupport: true, shelfSupport: true, falling: true, attachmentSupport: true,
+  missingSupport: true, shelfSupport: true, falling: true, worldMinYSupport: true, attachmentSupport: true,
   scaffoldSupportFiller: true, scaffoldConnection: true, supportMode: true, supportBlock: true, autoSupport: true,
   transparentSupport: true, invalidSupport: true,
 };
@@ -345,6 +345,11 @@ function analyzePlacementWarnings(
         const floorBelow = assumeFloor && part.supportFloorYs.has(y - 1);
         const platform = !below.id && floorBelow;
         const unsupportedBelow = (fallback: "missingSupport" | "falling" | "scaffoldConnection" = "missingSupport") => {
+          // No support fits below the world's lowest Y.
+          if (shape.atWorldMinY && y === part.bounds.minY) {
+            issues.worldMinYSupport.add(id);
+            return;
+          }
           const belowCoord = toShapeCoordKey(x, y - 1, z);
           const cellBelow = part.cells.get(belowCoord);
           const rolesBelow = cellBelow && !isShapeColorCell(cellBelow) ? cellBelow : undefined;

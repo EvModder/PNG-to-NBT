@@ -61,6 +61,15 @@ export interface GeneratedShape {
     centerOut: boolean;
   };
   splitExportNames: [string, string] | null;
+  // What building at the world's lowest Y would do, whether or not this shape is built that way: save
+  // shade fillers inside the map, raise light pixels off the lowest row, or leave one there (blocked).
+  worldMinY?: { saves?: boolean; raises?: boolean; blocked?: boolean };
+  // Built that way: the lowest blocks sit at the world's lowest Y, with no room below them.
+  atWorldMinY?: true;
+  // On a Group build above the world's lowest Y:
+  // there it would regroup after its raise, and build differently from only raising these blocks.
+  // So it is no duplicate of another mode with the same blocks.
+  regroupsAtWorldMinY?: true;
   suppressedTransparentVsCollisionCount: number;
 }
 

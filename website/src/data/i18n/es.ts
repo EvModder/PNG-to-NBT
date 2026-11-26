@@ -344,6 +344,7 @@ export const esCatalog = {
       } as PluralForms,
       shelfSupport: "Los hongos de repisa necesitan soporte lateral manual",
       falling: "Bloques con gravedad sin soporte: {blocks}",
+      worldMinYSupport: "Estos bloques quedarán sin soporte en Y=0: {blocks}",
       tntIgnition: "La TNT se encenderá por {blocks}",
       tnt: "La TNT puede encenderse por {blocks}",
       fireSpread: "El fuego o la lava se propagarán a {blocks}",

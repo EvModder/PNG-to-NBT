@@ -351,6 +351,7 @@ export const enCatalog = {
       } as PluralForms,
       shelfSupport: "Shelf mushrooms need manual side-support",
       falling: "Unsupported falling blocks: {blocks}",
+      worldMinYSupport: "These blocks will be unsupported at Y=0: {blocks}",
       tntIgnition: "TNT will be ignited by {blocks}",
       tnt: "TNT can be ignited by {blocks}",
       fireSpread: "Fire or lava will spread to {blocks}",

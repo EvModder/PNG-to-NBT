@@ -148,9 +148,11 @@ assert(unsupportedSand.warnings.some(warning => warning.code === "PLACEMENT_SUPP
 const supportedSand = await generateTile({ colors: fallingColors, blocks: { 2: "sand" }, options: { support: "fragile", supportBlock: "stone" } });
 assert.equal(supportedSand.effectiveOptions.assumeSupportFloor, false);
 assert(!supportedSand.warnings.some(warning => warning.code.startsWith("PLACEMENT_")));
-// A flat pixel south of a gap needs a void-shading filler only above the world's lowest Y.
+// At the world's lowest Y no support fits below the lowest row: say that, rather than ask for one.
 const lowestSand = await generateTile({ colors: tile((x, z) => x || z === 3 || z > 5 ? 0 : 9), blocks: { 2: "sand" }, options: { mode: "staircase_northline" } });
 assert(lowestSand.effectiveOptions.buildAtWorldMinY);
+assert.deepEqual(lowestSand.warnings.filter(w => w.code.startsWith("PLACEMENT_")).map(w => w.code), ["PLACEMENT_WORLD_MIN_Y_SUPPORT"]);
+// Its flat pixel south of the gap needs a void-shading filler only above the world's lowest Y.
 assert(!lowestSand.warnings.some(w => w.code === "VOID_FILLERS"));
 const raisedSand = await generateTile({ colors: tile((x, z) => x || z === 3 || z > 5 ? 0 : 9), blocks: { 2: "sand" },
   options: { mode: "staircase_northline", buildAtWorldMinY: false } });

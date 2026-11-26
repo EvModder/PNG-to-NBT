@@ -94,7 +94,6 @@ export function isTransparentColor(cell: ShadedColorRef): boolean {
 // Callers:
 // - src/lib/colorGridAnalysis.ts
 // - src/lib/mixedStepHeights.ts
-// - src/lib/shapeAnalysis.ts
 // - src/lib/shapeBlocks.ts
 // - src/lib/shapeBlocksStaircase.ts
 // - src/lib/shapeBlocksSuppress.ts

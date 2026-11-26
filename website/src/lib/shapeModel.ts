@@ -257,6 +257,7 @@ export function createShapeResolver(options: ColorBlockSelections, assignments: 
 // Callers:
 // - src/lib/nbtExport.ts
 // - src/lib/shapeAnalysis.ts
+// - src/lib/shapeGeneration.ts
 export const NO_SUPPORT_FLOORS: ReadonlySet<number> = new Set<number>();
 
 // Callers:

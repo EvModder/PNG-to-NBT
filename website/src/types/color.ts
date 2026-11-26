@@ -58,7 +58,6 @@
 // - src/lib/messages.ts
 // - src/lib/mixedStepHeights.ts
 // - src/lib/previewImageEdits.ts
-// - src/lib/shapeAnalysis.ts
 // - src/lib/shapeBlocks.ts
 // - src/lib/shapeBlocksStaircase.ts
 // - src/lib/shapeBlocksSuppress.ts
@@ -108,7 +107,6 @@ export interface ShadedColorRef extends ColorRef {
 // - src/lib/colorGridAnalysis.ts
 // - src/lib/colorGridParsing.ts
 // - src/lib/colorGridParsingCore.ts
-// - src/lib/generationPolicy.ts
 // - src/lib/mixedStepHeights.ts
 // - src/lib/shapeAnalysis.ts
 // - src/lib/shapeBlocks.ts

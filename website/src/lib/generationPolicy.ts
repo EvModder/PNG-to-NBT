@@ -25,19 +25,17 @@ import {
   DEFAULT_CRUBTECH_LAYER_GAP, DEFAULT_CRUBTECH_LATE_PAIRS_GAP, DEFAULT_SUPPRESS_2LAYER_LATE_PAIRS_GAP,
 } from "@/data/defaultSettings";
 import { BASE_COLORS, WATER_BASE_INDEX } from "@/data/mapColors";
-import { Shade, type ColorGrid } from "@/types/color";
+import { Shade } from "@/types/color";
 import { BuildMode } from "@/types/conversion";
 import { SupportMode } from "@/types/ui";
 import type { GeneratedShape } from "@/types/shape";
 import { buildModeUsesWorldMinYGeometry, isCrubTechBuildMode, isStaircaseBuildMode } from "@/utils/conversion";
 import { FlatModeBehavior, type WaterDrops, type deriveImageStats } from "./colorGridAnalysis";
 import { getColorRefKey, type ColorRefKey } from "./colorRefs";
-import { hasBuildAtWorldMinYOpportunity } from "./shapeAnalysis";
 import { isFillerDisabled } from "./fillerRules";
 import type { TileBaseGeometryWorkerResult, TileWaterSetting } from "./tileGeometryWorkerTypes";
 
 type TileBaseAnalysis = TileBaseGeometryWorkerResult & {
-  tile: { colorGrid: ColorGrid };
   flatModeBehavior: FlatModeBehavior;
 };
 const EMPTY_USED_WATER_SHADES: ReadonlySet<Shade> = new Set();
@@ -177,15 +175,23 @@ export function resolveTileWaterSetting(
   return undefined;
 }
 
+// Every build is placed at the world's lowest Y together: one that would lose a light pixel there rules it out for all.
+// So do supports under the lowest blocks, which would take their place.
+function isWorldMinYEligible(
+  tiles: readonly TileBaseAnalysis[], assumeFloor: boolean,
+  getShape: (tile: TileBaseAnalysis) => GeneratedShape | null | undefined, flat = false,
+): boolean {
+  const states = tiles.map(tile => getShape(tile)?.worldMinY);
+  // A flat build cannot raise its light pixels.
+  return assumeFloor && !states.some(state => state?.blocked || (flat && state?.raises))
+    && tiles.some((tile, index) => states[index]?.saves && (!flat || tile.flatModeBehavior === FlatModeBehavior.ToggleableBuildAtWorldMinY));
+}
+
 export function getFlatBuildAtWorldMinYEligible(
   tileBaseAnalyses: readonly TileBaseAnalysis[],
   applySupportFloorYs: boolean,
 ): boolean {
-  return tileBaseAnalyses.some(tile =>
-    tile.flatModeBehavior === FlatModeBehavior.ToggleableBuildAtWorldMinY &&
-    !!tile.baseNorthlineShape &&
-    hasBuildAtWorldMinYOpportunity(tile.tile.colorGrid, tile.baseNorthlineShape, applySupportFloorYs),
-  );
+  return isWorldMinYEligible(tileBaseAnalyses, applySupportFloorYs, tile => tile.baseNorthlineShape, true);
 }
 
 export function getBuildAtWorldMinYEligibleForBuildMode(
@@ -197,8 +203,5 @@ export function getBuildAtWorldMinYEligibleForBuildMode(
   if (buildMode === BuildMode.Flat) {
     return getFlatBuildAtWorldMinYEligible(tileBaseAnalyses, applySupportFloorYs);
   }
-  return tileBaseAnalyses.some(tile => {
-    const shape = getShapeForBuildMode(tile.baseShapeMap, buildMode, tile.isFlatShape);
-    return !!shape && hasBuildAtWorldMinYOpportunity(tile.tile.colorGrid, shape, applySupportFloorYs);
-  });
+  return isWorldMinYEligible(tileBaseAnalyses, applySupportFloorYs, tile => getShapeForBuildMode(tile.baseShapeMap, buildMode, tile.isFlatShape));
 }

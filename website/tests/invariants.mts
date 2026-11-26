@@ -2235,6 +2235,71 @@ function assertPartyMinHeight(): void {
   assert.equal(party(waves, false), wide, "Toggling min height must not contaminate the default cache");
 }
 
+// Built at the world's lowest Y, every mode keeps every shade: flat pixels that are lowest lose their fillers, and light ones are raised off the lowest row.
+function assertWorldMinYShading(): void {
+  const shades = { D: Shade.Dark, F: Shade.Flat, L: Shade.Light } as Record<string, Shade>;
+  const isShade = (cell: ShapeCell) => Array.isArray(cell) && cell.some(role => role.startsWith("shade_"));
+  const countShades = (shape: GeneratedShape) => [...shape.parts[0].cells.values()].filter(isShade).length;
+  const counts = { saves: 0, raises: 0, blocked: 0 };
+  // Every four-pixel column, alone or beside a flat pixel south of transparency and a second strand.
+  for (let sequence = 0; sequence < 512; ++sequence) {
+    const column = Array.from({ length: 4 }, (_, z) => "TDFL"[(sequence >> z * 2) & 3]).join("");
+    const grid: ColorGrid = Array.from({ length: MAP_SIZE }, () => Array(MAP_SIZE).fill(TRANSPARENT_COLOR));
+    for (const [x, z0, pixels] of sequence < 256 ? [[0, 0, column], [1, 3, column], [1, 8, "F"], [2, 3, "FDTF"]] as const : [[0, 0, column], [1, 3, column]] as const) {
+      [...pixels].forEach((pixel, i) => { if (pixel !== "T") grid[x][z0 + i] = { id: 11, isCustom: false, shade: shades[pixel] }; });
+    }
+    for (const mode of [BuildMode.StaircaseNorthline, BuildMode.StaircaseSouthline, BuildMode.StaircaseClassic, BuildMode.StaircaseValley, BuildMode.StaircaseGroup]) {
+      const generate = (buildAtWorldMinY: boolean) => generateShapeMap(grid, undefined, false, true, false, {
+        layerGap: 0, collapseStaircaseModes: false, selectedStepDirection: SuppressStepDirection.EastToWest, selectedMode: mode, buildAtWorldMinY })[mode]!;
+      const shape = generate(true), plain = generate(false), [part] = shape.parts, label = `World-min-Y ${mode} ${column} ${sequence}`;
+      const state = shape.worldMinY ?? {};
+      assert.deepEqual(plain.worldMinY ?? {}, state, `${label}: the same answer either way`);
+      for (const key of ["saves", "raises", "blocked"] as const) if (state[key]) ++counts[key];
+      const tops = new Map<number, number>();
+      let lowest = Infinity;
+      for (const [coord, cell] of part.cells) {
+        const [x, y, z] = parseShapeCoordKey(coord);
+        if (Array.isArray(cell) && !isShade(cell)) {
+          assert(state.blocked || y >= part.bounds.minY, `${label}: nothing fits below the lowest blocks`);
+          continue;
+        }
+        tops.set(x * 256 + z + 1, Math.max(tops.get(x * 256 + z + 1) ?? -Infinity, y));
+        lowest = Math.min(lowest, y);
+      }
+      for (let x = 0; x < 3; ++x) for (let z = 0; z < 12; ++z) {
+        const top = tops.get(x * 256 + z + 1), north = tops.get(x * 256 + z);
+        if (grid[x][z] === TRANSPARENT_COLOR) continue;
+        const rendered = north !== undefined ? Math.sign(top! - north) : !state.blocked && top === lowest ? 0 : 1;
+        assert.equal(rendered, grid[x][z].shade - Shade.Flat, `${label} at ${x},${z}`);
+      }
+      if (state.blocked) continue;
+      assert.equal(part.supportFloorYs.size, 0, `${label}: no floor below the world`);
+      if (state.saves) assert(countShades(plain) > countShades(shape), `${label}: fillers are saved`);
+      if (!state.raises && mode !== BuildMode.StaircaseGroup) assert.equal(part.bounds.maxY - part.bounds.minY, plain.parts[0].bounds.maxY - plain.parts[0].bounds.minY, `${label}: nothing moves unless a light pixel is lowest`);
+    }
+  }
+  assert(counts.saves > 100 && counts.raises > 100 && counts.blocked > 10, `World-min-Y covers saving, raising and blocked builds: ${JSON.stringify(counts)}`);
+}
+
+// Group regroups after a raise at the world's lowest Y.
+// Where that builds differently, Group is no duplicate of a mode with the same blocks, whether or not the build sits there.
+function assertWorldMinYRegroupingIsListed(): void {
+  const shades = { D: Shade.Dark, F: Shade.Flat, L: Shade.Light } as Record<string, Shade>;
+  const generate = (rows: string, options: { selectedMode?: BuildMode; buildAtWorldMinY?: boolean } = {}) => {
+    const grid: ColorGrid = Array.from({ length: MAP_SIZE }, () => Array(MAP_SIZE).fill(TRANSPARENT_COLOR));
+    rows.split(" ").forEach((row, z) => [...row].forEach((pixel, x) => { if (pixel !== ".") grid[x][z] = { id: 11, isCustom: false, shade: shades[pixel] }; }));
+    return generateShapeMap(grid, undefined, false, true, false, { layerGap: 0, selectedStepDirection: SuppressStepDirection.EastToWest,
+      collapseStaircaseModes: !options.selectedMode, ...options });
+  };
+  const cells = (shape?: GeneratedShape) => JSON.stringify([...shape!.parts[0].cells].sort(([a], [b]) => a - b));
+  const built = (rows: string, mode: BuildMode, buildAtWorldMinY: boolean) => cells(generate(rows, { selectedMode: mode, buildAtWorldMinY })[mode]);
+  for (const [rows, regroups] of [["DL FD .. LF", true], ["FL F. FL LD", false]] as const) {
+    assert.equal(built(rows, BuildMode.StaircaseGroup, false), built(rows, BuildMode.StaircaseValley, false), `${rows}: the same blocks above the world's lowest Y`);
+    assert.equal(built(rows, BuildMode.StaircaseGroup, true) !== built(rows, BuildMode.StaircaseValley, true), regroups, `${rows}: regrouping at the world's lowest Y`);
+    assert.equal(!!generate(rows)[BuildMode.StaircaseGroup], regroups, `${rows}: Group is listed only where it can build differently`);
+  }
+}
+
 function assertZipMetadata(): void {
   const name = "caf\u00e9-\u5730\u56fe.nbt";
   const data = new Uint8Array([1, 2, 3]);
@@ -3103,6 +3168,8 @@ async function main(): Promise<number> {
   await assertContextualSupport();
   assertZipMetadata();
   assertPartyMinHeight();
+  assertWorldMinYShading();
+  assertWorldMinYRegroupingIsListed();
   await assertSharedSupportMaterialCounts();
   assertVsSparseMarkerInvariants();
   await assertMixedStepSupportInvariants();

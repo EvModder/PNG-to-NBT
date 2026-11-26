@@ -5,7 +5,6 @@
  * - collectFillerRolePixels()
  * - nooblineIsSingleY()
  * - hasNonWaterColorHeightVariance()
- * - hasBuildAtWorldMinYOpportunity()
  * - analyzeMaterialNeeds()
  * - aggregateMaterialCounts()
  * - analyzeScaffoldingSupport()
@@ -13,7 +12,6 @@
  *
  * Callers:
  * - src/Index.tsx
- * - src/lib/generationPolicy.ts
  * - src/lib/nbtExport.ts
  * - src/lib/placementWarnings.ts
  * - src/lib/previewImageEdits.ts
@@ -26,8 +24,8 @@ import { isFragileBlock } from "@/data/blockFragility";
 import { DEFAULT_MINECRAFT_VERSION } from "@/data/defaultSettings";
 import { MINECRAFT_VERSIONS } from "@/data/minecraftVersions";
 import { getBlockSupport } from "./blockSupport";
-import { Shade, type ColorGrid } from "@/types/color";
-import { MAP_SIZE, TRANSPARENT_COLOR, isTransparentColor, isWaterColor } from "@/utils/color";
+import type { ColorGrid } from "@/types/color";
+import { MAP_SIZE, TRANSPARENT_COLOR, isTransparentColor } from "@/utils/color";
 import { FillerRole, type FillerAssignment } from "@/types/conversion";
 import { buildFillerAssignmentMap, resolveAssignedFillerName } from "./fillerRules";
 import { normalizeBlockId, type ColorBlockSelections } from "./blockId";
@@ -588,46 +586,6 @@ export function hasNonWaterColorHeightVariance(shape: GeneratedShape): boolean {
       else if (firstY !== y) return true;
     }
   }
-  return false;
-}
-
-// Callers:
-// - src/lib/generationPolicy.ts
-export function hasBuildAtWorldMinYOpportunity(
-  colorGrid: ColorGrid,
-  shape: GeneratedShape,
-  applySupportFloorYs: boolean,
-): boolean {
-  let minY = Infinity;
-
-  for (const part of shape.parts) {
-    const supportFloorYs = applySupportFloorYs ? part.supportFloorYs : NO_SUPPORT_FLOORS;
-    for (const [coord, cell] of part.cells) {
-      const [x, y, z] = parseShapeCoordKey(coord);
-      if (!isWithinShapeBounds({ x, y, z }, part.bounds, supportFloorYs)) continue;
-      if (isShapeColorCell(cell) && !cell.isCustom && cell.id === TRANSPARENCY_BASE_INDEX) continue;
-      if (y < minY) minY = y;
-    }
-  }
-
-  if (!Number.isFinite(minY)) return false;
-
-  for (const part of shape.parts) {
-    const supportFloorYs = applySupportFloorYs ? part.supportFloorYs : NO_SUPPORT_FLOORS;
-    for (const [coord, cell] of part.cells) {
-      if (!isShapeColorCell(cell)) continue;
-      const [x, y, z] = parseShapeCoordKey(coord);
-      if (!isWithinShapeBounds({ x, y, z }, part.bounds, supportFloorYs)) continue;
-      if (y !== minY || z <= 0) continue;
-
-      const color = colorGrid[x][z];
-      if (isTransparentColor(color) || isWaterColor(color)) continue;
-      if (!isTransparentColor(colorGrid[x][z - 1])) continue;
-      if (color.shade !== Shade.Flat) continue;
-      return true;
-    }
-  }
-
   return false;
 }
 
