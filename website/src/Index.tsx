@@ -2123,10 +2123,6 @@ const Index = () => {
   );
   const formatRequiredCount = useCallback((count: number) => (showStacks ? formatStacks(count) : count), [showStacks]);
 
-  const builtinPreset = getBuiltinPreset(preset.name);
-  const isBuiltinUnedited = builtinPreset ? arePresetBlocksEqual(builtinPreset.selectedBlocks, preset.selectedBlocks)
-    && areBlockFallbacksEqual(builtinPreset.blockFallbacks, preset.blockFallbacks) : false;
-
   useEffect(() => {
     const clampedStart = Math.max(0, Math.min(colStart, maxRangeIndex));
     const clampedEnd = Math.max(clampedStart, Math.min(colEnd, maxRangeIndex));
@@ -3838,7 +3834,6 @@ const Index = () => {
             selectPreset={selectPreset}
             activePresetBuiltinTooltip={activePresetBuiltinTooltip}
             presetDirty={presetDirty}
-            isBuiltinUnedited={isBuiltinUnedited}
             sharePreset={sharePreset}
             presetPrimaryActionTitle={presetPrimaryActionTitle}
             deletePreset={deletePreset}

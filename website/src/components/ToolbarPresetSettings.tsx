@@ -28,7 +28,6 @@ type ToolbarPresetSettingsProps = {
   selectPreset: (idx: number) => void;
   activePresetBuiltinTooltip?: string;
   presetDirty: boolean;
-  isBuiltinUnedited: boolean;
   sharePreset: () => Promise<void>;
   presetPrimaryActionTitle: string;
   deletePreset: () => void;
@@ -56,7 +55,6 @@ export function ToolbarPresetSettings({
   selectPreset,
   activePresetBuiltinTooltip,
   presetDirty,
-  isBuiltinUnedited,
   sharePreset,
   presetPrimaryActionTitle,
   deletePreset,
@@ -121,16 +119,14 @@ export function ToolbarPresetSettings({
               <span className="w-1.5 h-1.5 rounded-full bg-accent shrink-0 cursor-help" title={messages.common.unsavedChanges} />
             )}
           </div>
-          {!isBuiltinUnedited && (
-            <button
-              className={MUTED_SQUARE_ICON_BUTTON_CLASS}
-              onClick={() => { void sharePreset(); }}
-              title={presetPrimaryActionTitle}
-              aria-label={presetPrimaryActionTitle}
-            >
-              {presetDirty ? <Save size={14} /> : <Share2 size={14} />}
-            </button>
-          )}
+          <button
+            className={MUTED_SQUARE_ICON_BUTTON_CLASS}
+            onClick={() => { void sharePreset(); }}
+            title={presetPrimaryActionTitle}
+            aria-label={presetPrimaryActionTitle}
+          >
+            {presetDirty ? <Save size={14} /> : <Share2 size={14} />}
+          </button>
           {canDeletePreset && (
             <button
               className={DESTRUCTIVE_SQUARE_ICON_BUTTON_CLASS}
