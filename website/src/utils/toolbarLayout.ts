@@ -46,16 +46,30 @@ function shareFreeWidth(needs: readonly number[], free: number): number[] {
   return extra;
 }
 
+// Raises the narrowest widths together, as far as the free space allows and no further than the widest.
+function levelWidths(widths: readonly number[], free: number): number[] {
+  const sorted = [...widths].sort((a, b) => a - b);
+  let sum = 0;
+  const level = Math.min(sorted[sorted.length - 1],
+    ...sorted.map((width, index) => Math.floor((free + (sum += width)) / (index + 1))));
+  return widths.map(width => Math.max(width, level));
+}
+
 function fitInputsToValues(fillerEl: HTMLElement, compactWidth: number, availableWidth: number): void {
   const inputs = [...fillerEl.querySelectorAll<HTMLInputElement>(FIT_INPUT_SELECTOR)];
   const context = document.createElement("canvas").getContext("2d");
   if (!inputs.length || !context) return;
   const baseWidths = inputs.map(input => input.getBoundingClientRect().width);
   const needs = inputs.map((input, index) => Math.max(0, measureFitWidth(input, context) - baseWidths[index]));
-  const apply = (free: number) => shareFreeWidth(needs, free).forEach((extra, index) => {
-    if (extra > 0) inputs[index].style.setProperty(FIT_WIDTH_PROPERTY, `${baseWidths[index] + extra}px`);
-    else inputs[index].style.removeProperty(FIT_WIDTH_PROPERTY);
-  });
+  const apply = (free: number) => {
+    const extras = shareFreeWidth(needs, free);
+    // Space left once every value fits evens the inputs out, so one long value does not dwarf the rest.
+    const left = extras.reduce((rest, extra) => rest - extra, free);
+    levelWidths(extras.map((extra, index) => baseWidths[index] + extra), left).forEach((width, index) => {
+      if (width > baseWidths[index]) inputs[index].style.setProperty(FIT_WIDTH_PROPERTY, `${width}px`);
+      else inputs[index].style.removeProperty(FIT_WIDTH_PROPERTY);
+    });
+  };
   apply(availableWidth - compactWidth);
   // Sub-pixel layout can round past the free space; give back the overshoot once.
   const overshoot = measureNoWrapSectionWidth(fillerEl) - availableWidth;
