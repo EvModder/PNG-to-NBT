@@ -218,7 +218,7 @@ try {
         }
         if (settings.mode === "staircase_party") {
           await page.getByTitle("Open secret settings").click();
-          assert.equal(await page.getByLabel("Build at Y=0:", { exact: true }).count(), 0);
+          assert.equal(await page.getByLabel("Build @ Y=0:", { exact: true }).count(), 0);
           const floor = page.getByRole("checkbox", { name: "Assume floor", exact: true });
           assert(await floor.isDisabled() && !(await floor.isChecked()), "Party forces Assume floor off");
           await page.getByRole("button", { name: "Close", exact: true }).click();

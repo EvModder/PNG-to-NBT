@@ -106,7 +106,7 @@ export const esCatalog = {
     centerOutTooltip: "Construye en una dirección; actualiza desde un lado.\nO construye del centro hacia fuera; actualiza desde ambos lados.",
     centerOutEastWest: "O←Centro→E",
     centerOutNorthSouth: "N←Centro→S",
-    buildAtWorldMinYLabel: "Construir en minY mundial:",
+    buildAtWorldMinYLabel: "Construir @ Y=0:",
     buildAtWorldMinYTooltip:
       "Optimización para mapas planos: construye el mapa en la Y mínima del mundo para que los píxeles de tono plano justo al sur de transparencia dentro de la cuadrícula no requieran rellenos de sombra de vacío.",
     waterShadeNames: {

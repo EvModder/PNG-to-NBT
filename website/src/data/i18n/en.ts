@@ -115,7 +115,7 @@ export const enCatalog = {
     centerOutTooltip: "Build in one direction; load from one side.\nOr build outward from the center; load from both sides.",
     centerOutEastWest: "W←Center→E",
     centerOutNorthSouth: "N←Center→S",
-    buildAtWorldMinYLabel: "Build at Y=0:",
+    buildAtWorldMinYLabel: "Build @ Y=0:",
     buildAtWorldMinYTooltip:
       "Flat-map optimization: build the map at world minimum Y so flat-shade pixels directly south of transparent pixels do not require color suppression fillers.",
     waterShadeNames: {
