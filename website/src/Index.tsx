@@ -2170,21 +2170,42 @@ const Index = () => {
       }
 
       if (decodedPreset) {
+        const imported: BlockPreset = {
+          ...decodedPreset.blockPreset,
+          customColors: decodedPreset.customColors ? cloneCustomColors(decodedPreset.customColors) : undefined,
+          selectedBlocksCustom: decodedPreset.selectedBlocksCustom,
+        };
+        const builtin = getBuiltinPreset(imported.name);
+        // A built-in preset that arrives changed is an edit of it, and no edit is kept under a built-in's name.
+        const editsBuiltin = !!builtin && !(!imported.customColors?.length
+          && arePresetBlocksEqual(builtin.selectedBlocks, imported.selectedBlocks)
+          && areBlockFallbacksEqual(builtin.blockFallbacks, imported.blockFallbacks));
+        if (editsBuiltin) imported.name = UNSAVED_PRESET_NAME;
+        // What the import is unsaved against: the built-in it edits, or the stored preset it would replace.
+        // An unchanged built-in or a new preset is saved as it arrives.
+        const saved = editsBuiltin ? builtin : builtin ? null : presets.find(p => p.name === imported.name);
+        if (saved) {
+          markSavedNextRef.current = false;
+          setSavedPresetSnapshot({
+            selectedBlocks: { ...saved.selectedBlocks },
+            blockFallbacks: normalizeBlockFallbacks(saved.blockFallbacks, saved.selectedBlocks),
+            customColors: cloneCustomColors(saved.customColors ?? []),
+            selectedBlocksCustom: normalizeCustomSelectedBlocks(saved.customColors ?? [], saved.selectedBlocksCustom),
+          });
+        } else {
+          markSavedDeferred();
+          if (!builtin) setSavedPresetNames(names => new Set(names).add(imported.name));
+        }
         setPresets(prev => {
-          const decodedBlockPreset: BlockPreset = {
-            ...decodedPreset.blockPreset,
-            customColors: decodedPreset.customColors ? cloneCustomColors(decodedPreset.customColors) : undefined,
-            selectedBlocksCustom: decodedPreset.selectedBlocksCustom,
-          };
-          const exists = prev.findIndex(p => p.name === decodedPreset.blockPreset.name);
+          const exists = prev.findIndex(p => p.name === imported.name);
           if (exists >= 0) {
             const n = [...prev];
-            n[exists] = decodedBlockPreset;
+            n[exists] = imported;
             setActiveIdx(exists);
             return n;
           }
           setActiveIdx(prev.length);
-          return [...prev, decodedBlockPreset];
+          return [...prev, imported];
         });
         if (decodedPreset.supportFiller !== undefined) setSupportFillerBlock(decodedPreset.supportFiller);
         if (decodedPreset.growthCover !== undefined) setGrowthCoverBlock(decodedPreset.growthCover);
