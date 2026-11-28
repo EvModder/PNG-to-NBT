@@ -72,8 +72,10 @@ export function ToolbarPresetSettings({
   const canDeletePreset = activeIdx >= builtInPresetCount && presets.length > builtInPresetCount;
   // The unsaved preset names the closed list, in muted text. It is no entry to pick, since nothing is kept under it.
   const unsavedIdx = presets.findIndex(preset => preset.name === UNSAVED_PRESET_NAME);
-  const savedPresets = presets.map((preset, idx) => ({ preset, idx })).slice(builtInPresetCount)
-    .filter(({ idx }) => idx !== unsavedIdx);
+  // Saved presets are listed by name; they are stored in the order they were made.
+  const savedPresets = presets.map((preset, idx) => ({ idx, name: messages.presets.displayName(preset.name) }))
+    .slice(builtInPresetCount).filter(({ idx }) => idx !== unsavedIdx)
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
 
   return (
     <section ref={toolbarRef} className="bg-card border border-border rounded-md py-1.5 pr-1.5 pl-2">
@@ -107,11 +109,7 @@ export function ToolbarPresetSettings({
               </optgroup>
               {savedPresets.length > 0 && (
                 <optgroup className="text-foreground" label={messages.presets.customGroupLabel}>
-                  {savedPresets.map(({ preset, idx }) => (
-                    <option key={idx} value={idx}>
-                      {messages.presets.displayName(preset.name)}
-                    </option>
-                  ))}
+                  {savedPresets.map(({ idx, name }) => <option key={idx} value={idx}>{name}</option>)}
                 </optgroup>
               )}
             </select>
