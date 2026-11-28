@@ -148,6 +148,13 @@ assert(unsupportedSand.warnings.some(warning => warning.code === "PLACEMENT_SUPP
 const supportedSand = await generateTile({ colors: fallingColors, blocks: { 2: "sand" }, options: { support: "fragile", supportBlock: "stone" } });
 assert.equal(supportedSand.effectiveOptions.assumeSupportFloor, false);
 assert(!supportedSand.warnings.some(warning => warning.code.startsWith("PLACEMENT_")));
+// A flat pixel south of a gap needs a void-shading filler only above the world's lowest Y.
+const lowestSand = await generateTile({ colors: tile((x, z) => x || z === 3 || z > 5 ? 0 : 9), blocks: { 2: "sand" }, options: { mode: "staircase_northline" } });
+assert(lowestSand.effectiveOptions.buildAtWorldMinY);
+assert(!lowestSand.warnings.some(w => w.code === "VOID_FILLERS"));
+const raisedSand = await generateTile({ colors: tile((x, z) => x || z === 3 || z > 5 ? 0 : 9), blocks: { 2: "sand" },
+  options: { mode: "staircase_northline", buildAtWorldMinY: false } });
+assert(raisedSand.warnings.some(w => w.code === "VOID_FILLERS"));
 const resinColors = tile((_, z) => 37 * 4 + z % 3);
 for (const support of [SupportMode.Steps, SupportMode.Fragile, SupportMode.All]) {
   const { warnings } = await generateTile({ colors: resinColors, blocks: { 37: "resin_clump[down=true]" },

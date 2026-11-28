@@ -346,7 +346,8 @@ export async function generateTile(request: GenerateTileRequest): Promise<Genera
   if (buildModeUsesLayerGap(mode) && !eastWest) {
     warn("NORTH_SOUTH_TWO_LAYER", "Clear one row per step (per side for center-out), requiring twice as many steps.");
   }
-  if (isStaircaseBuildMode(mode) && stats.voidShadowStats.dominant + stats.voidShadowStats.recessive > 0) {
+  // Counted from the build, which needs none where the world's lowest Y shades the pixel.
+  if (isStaircaseBuildMode(mode) && (neededRoles?.get(FillerRole.ShadeVoidDominant) || neededRoles?.get(FillerRole.ShadeVoidRecessive))) {
     warn("VOID_FILLERS", "Temporary void-shading fillers may require selective map updates and removal.");
   }
   if (options.buildAtWorldMinY) warn("WORLD_MIN_Y", "This layout requires building at the dimension's minimum Y.");
