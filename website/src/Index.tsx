@@ -1142,7 +1142,6 @@ const Index = () => {
   // Row by row, as EvMod's MapHasher lists an image's tiles.
   const mapHashGrids = useMemo(() => effectiveSelectedTileIndices.toSorted((a, b) => a - b)
     .map(index => parsedTiles[index]?.colorGrid).filter(grid => !!grid), [effectiveSelectedTileIndices, parsedTiles]);
-  const showMaxPerSplitOption = hasMultipleTiles && selectedTileCount !== 1;
   const analysisBusy = isParsingImage || isAnalyzingTiles;
   const previewBusy = analysisBusy || isAnalyzingMaterials;
   const colorBlockSelections = useMemo<ColorBlockSelections>(
@@ -2058,6 +2057,11 @@ const Index = () => {
     () => aggregateMaterialCounts(selectedTileAnalyses.flatMap(tile => (tile.materialNeedStats ? [tile.materialNeedStats] : [])), "max"),
     [selectedTileAnalyses],
   );
+  // The largest need of any one split is the total unless two splits need the same thing, so only then is there a choice.
+  const maxPerSplitDiffers = (
+    Object.entries(selectionMaterialCountsSum.blockCounts).some(([block, count]) => selectionMaterialCountsMax.blockCounts[block] !== count)
+    || Object.entries(selectionMaterialCountsSum.colorCounts).some(([color, count]) => selectionMaterialCountsMax.colorCounts[color] !== count)
+    || [...selectionMaterialCountsSum.fillerRoleCounts].some(([role, count]) => selectionMaterialCountsMax.fillerRoleCounts.get(role) !== count));
   const getSupportModeRoleCount = useCallback(
     (...roles: FillerRole[]) =>
       roles.reduce((sum, role) => sum + (aggregateFillerRoleCounts.get(role) ?? 0), 0),
@@ -2126,6 +2130,17 @@ const Index = () => {
     hasCurrentMaterialAnalysis ? allTileMaterialCountsSum : EMPTY_MATERIAL_COUNTS,
     holdResolvedMaterialUi,
   );
+  // The answer is kept while the same image is recounted.
+  // Counts of another image say nothing about this one, so there the option waits for its own.
+  const countedTilesRef = useRef(parsedTiles);
+  useEffect(() => {
+    if (hasCurrentMaterialAnalysis) countedTilesRef.current = parsedTiles;
+  }, [hasCurrentMaterialAnalysis, parsedTiles]);
+  const maxPerSplitDiffersForImage = useHeldValueWhilePending(
+    hasCurrentMaterialAnalysis && maxPerSplitDiffers,
+    (holdResolvedMaterialUi || isParsingImage) && countedTilesRef.current === parsedTiles,
+  );
+  const showMaxPerSplitOption = hasMultipleTiles && selectedTileCount !== 1 && maxPerSplitDiffersForImage;
   const formatRequiredCount = useCallback((count: number) => (showStacks ? formatStacks(count) : count), [showStacks]);
 
   useEffect(() => {
