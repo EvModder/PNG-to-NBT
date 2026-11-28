@@ -289,6 +289,7 @@ type TileAnalysis = TileGeometryAnalysis & {
   materialNeedStats: ReturnType<typeof analyzeMaterialNeeds> | null;
 };
 type TileAnalysisResult = {
+  buildMode: BuildMode;
   tileGeometryAnalyses: TileGeometryAnalysis[];
   aggregateFillerRoleCounts: Map<FillerRole, number>;
   useCrubTech: boolean;
@@ -1531,6 +1532,7 @@ const Index = () => {
 
         startTransition(() => {
           setAnalysisResult({
+            buildMode: nextResolvedBuildMode,
             tileGeometryAnalyses: nextTileGeometryAnalyses,
             aggregateFillerRoleCounts: nextAggregateFillerRoleCounts,
             useCrubTech: nextUseCrubTechShadeFillers,
@@ -1848,9 +1850,10 @@ const Index = () => {
     effectiveSupportMode,
   ]);
   const tileAnalyses = tileAnalysesState;
-  // A toggle invalidates the old filler roles before the analysis effect starts.
+  // A toggle or another build mode invalidates the old shapes and filler roles before the analysis effect starts.
   const hasCurrentTileGeometryAnalysis =
-    analysisResult?.useCrubTech === crubTechControlsActive2LayerSettings &&
+    analysisResult?.buildMode === buildMode &&
+    analysisResult.useCrubTech === crubTechControlsActive2LayerSettings &&
     hasCurrentTileGeometryAnalyses(parsedTiles, tileGeometryAnalyses);
   const materialInputsMatchCurrent = previousMaterialInputsRef.current?.signature === currentMaterialInputSignature;
   const hasCurrentMaterialAnalysis =
