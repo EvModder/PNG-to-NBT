@@ -236,8 +236,8 @@ export const esCatalog = {
     } as const satisfies Record<BlockDisplayMode, string>,
     mcUnitsLabel: "Unidades MC:",
     mcUnitsTooltip: "Muestra los recuentos de materiales en cajas de shulker y montones de objetos.",
-    maxPerSplitLabel: "Máx. por split:",
-    maxPerSplitTooltip: "Muestra el recuento máximo requerido para cada bloque entre todas las divisiones de 128×128, en vez de la suma.",
+    maxPerSplitLabel: "Máx. por mapa:",
+    maxPerSplitTooltip: "Muestra el recuento máximo requerido para cada bloque entre todos los mapas, en vez de la suma.",
     columnLabels: {
       clr: "Clr",
       id: "ID",

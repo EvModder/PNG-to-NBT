@@ -243,8 +243,8 @@ export const enCatalog = {
     } as const satisfies Record<BlockDisplayMode, string>,
     mcUnitsLabel: "MC units:",
     mcUnitsTooltip: "Show material counts in terms of shulker boxes and item stacks.",
-    maxPerSplitLabel: "Max per split:",
-    maxPerSplitTooltip: "Show the maximum required count for each block across all 128×128 splits, instead of the sum.",
+    maxPerSplitLabel: "Max per tile:",
+    maxPerSplitTooltip: "Show the maximum required count for each block across all tiles, instead of the sum.",
     columnLabels: {
       clr: "Clr",
       id: "ID",
