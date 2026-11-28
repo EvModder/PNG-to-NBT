@@ -1115,10 +1115,6 @@ const Index = () => {
   const shadeCountsByColorKey = useMemo(() => collectShadeCountsByColorRefKey(tileImageStats), [tileImageStats]);
   const usedShadesByColorKey = derivedImageStats?.usedShadesByColorKey ?? EMPTY_USED_SHADES_BY_COLOR_KEY;
   const usedColorKeys = useMemo(() => new Set(usedShadesByColorKey.keys()), [usedShadesByColorKey]);
-  const imageUsesCustomColors = useMemo(
-    () => [...usedColorKeys].some(key => parseColorRefKey(key).isCustom),
-    [usedColorKeys],
-  );
   const voidShadowSummary = useMemo(() => summarizeVoidShadows(tileImageStats), [tileImageStats]);
   const usedWaterShades = getUsedWaterShades(usedShadesByColorKey);
   const imageHasWater = usedWaterShades.size > 0;
@@ -2515,51 +2511,48 @@ const Index = () => {
     alert(copiedAlert);
   }, []);
 
-  const buildShareUrl = useCallback(async (includePreset: boolean, includeImage: boolean) => {
+  // Every link carries the preset and settings, so that it builds the same schematic for whoever opens it.
+  const buildShareUrl = useCallback(async (includeImage: boolean) => {
     const params = new URLSearchParams();
-    const includePresetInUrl = includePreset || (includeImage && (imageUsesCustomColors || (derivedImageStats?.hasTransparency ?? false)));
-    if (includePresetInUrl) {
-      params.set(
-        "preset",
-        await encodeFullPreset({
-          blockPreset: preset,
-          supportFiller: supportFillerBlock,
-          growthCover: growthCoverBlock,
-          shadeFiller: shadeFillerBlock,
-          supportMode,
-          buildMode: effectiveBuildMode,
-          customColors,
-          selectedBlocksCustom,
-          suppress2LayerLateFillerBlock,
-          suppress2LayerLatePairsGap,
-          proPaletteSeed,
-          mixSteps,
-          keepSuppressExtras,
-          buildAtWorldMinY,
-          crubTech,
-          suppressStepDirection,
-          suppressCenterOut,
-          crubTechShadeBreakableFillerBlock,
-          crubTechShadePushableFillerBlock,
-          dominateVoidFillerBlock,
-          recessiveVoidFillerBlock,
-          layerGap,
-          vsFillerLoadSpotDirection,
-          lightWaterDrop,
-          flatWaterDrop,
-          darkWaterDrop,
-          minecraftVersion,
-          westEastSlopeEnabled,
-          westEastSlopeRun,
-          westEastSlopeRise,
-        }),
-      );
-    }
+    params.set(
+      "preset",
+      await encodeFullPreset({
+        blockPreset: preset,
+        supportFiller: supportFillerBlock,
+        growthCover: growthCoverBlock,
+        shadeFiller: shadeFillerBlock,
+        supportMode,
+        buildMode: effectiveBuildMode,
+        customColors,
+        selectedBlocksCustom,
+        suppress2LayerLateFillerBlock,
+        suppress2LayerLatePairsGap,
+        proPaletteSeed,
+        mixSteps,
+        keepSuppressExtras,
+        buildAtWorldMinY,
+        crubTech,
+        suppressStepDirection,
+        suppressCenterOut,
+        crubTechShadeBreakableFillerBlock,
+        crubTechShadePushableFillerBlock,
+        dominateVoidFillerBlock,
+        recessiveVoidFillerBlock,
+        layerGap,
+        vsFillerLoadSpotDirection,
+        lightWaterDrop,
+        flatWaterDrop,
+        darkWaterDrop,
+        minecraftVersion,
+        westEastSlopeEnabled,
+        westEastSlopeRun,
+        westEastSlopeRise,
+      }),
+    );
     if (includeImage && imageColorGrid && imageValid) {
       params.set("image", await encodeColorGrid(imageColorGrid));
     }
-    const query = params.toString();
-    return query ? `${location.origin}${location.pathname}?${query}` : `${location.origin}${location.pathname}`;
+    return `${location.origin}${location.pathname}?${params}`;
   }, [
     preset,
     supportFillerBlock,
@@ -2593,12 +2586,10 @@ const Index = () => {
     westEastSlopeRise,
     imageColorGrid,
     imageValid,
-    imageUsesCustomColors,
-    derivedImageStats?.hasTransparency,
   ]);
 
   const copyImageShareUrl = useCallback(async () => {
-    const url = await buildShareUrl(false, true);
+    const url = await buildShareUrl(true);
     await copyUrlToClipboard(url, messages.upload.copiedImageUrlAlert);
   }, [buildShareUrl, copyUrlToClipboard]);
 
@@ -2609,9 +2600,9 @@ const Index = () => {
       else markSavedImmediate();
       return;
     }
-    const url = await buildShareUrl(true, activeIdx >= BUILTIN_PRESET_NAMES.length);
+    const url = await buildShareUrl(false);
     await copyUrlToClipboard(url, messages.presets.copiedUrlAlert);
-  }, [presetDirty, currentPresetIsUnsavedAuto, createPreset, markSavedImmediate, buildShareUrl, activeIdx, copyUrlToClipboard]);
+  }, [presetDirty, currentPresetIsUnsavedAuto, createPreset, markSavedImmediate, buildShareUrl, copyUrlToClipboard]);
 
   const clearImage = () => {
     setAutoPickSupports(false);
