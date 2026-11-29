@@ -856,6 +856,8 @@ const Index = () => {
   const parseRelevantCustomColorKey = useMemo(() => getParseRelevantCustomColorsKey(customColors), [customColors]);
   const fileRef = useRef<HTMLInputElement>(null);
   const fileLoadRequestIdRef = useRef(0);
+  // A new upload clears the tile selection together with the old image, which stays on screen until then.
+  const clearSelectionWithImageRef = useRef(false);
 
   const presetToolbarSectionRef = useRef<HTMLElement>(null);
   const fillerToolbarSectionRef = useRef<HTMLElement>(null);
@@ -2642,6 +2644,17 @@ const Index = () => {
     }
 
     let cancelled = false;
+    // In one update with the parsed image, so that the old image is never shown as current in between.
+    const finishParsing = () => {
+      setHasPendingIncomingImage(false);
+      setIsParsingImage(false);
+      setParseProgress(null);
+      if (!clearSelectionWithImageRef.current) return;
+      clearSelectionWithImageRef.current = false;
+      setSelectedTileIndices([]);
+      setTileSelectionAnchorIndex(null);
+      setColRangeEnabled(false);
+    };
     const expectedTileCount = getExpectedTileShape(imageData, effectiveInvalidDimensionsMode).tileCount;
     const controller = new AbortController();
     const singleTileImage = expectedTileCount === 1;
@@ -2682,6 +2695,7 @@ const Index = () => {
           paletteNotices.push(messages.parsing.lossyFormatHintNotice(imageLossyFormatLabel));
         }
         startTransition(() => {
+          finishParsing();
           setParsedImageSetState(analysis);
           setPaletteNotices(paletteNotices);
           setImageValid(!analysis.hasBlockingIssue);
@@ -2690,16 +2704,12 @@ const Index = () => {
       } catch (err: unknown) {
         if (cancelled) return;
         startTransition(() => {
+          finishParsing();
           setParsedImageSetState(null);
           setPaletteNotices([messages.parsing.errorNotice((err as Error)?.message || messages.parsing.genericDecodeFailure)]);
           setImageValid(false);
           setAcceptedUpload(null);
         });
-      } finally {
-        if (cancelled) return;
-        setHasPendingIncomingImage(false);
-        setIsParsingImage(false);
-        setParseProgress(null);
       }
     })();
 
@@ -2719,9 +2729,7 @@ const Index = () => {
       setInvalidColorsPaletteOverride(null);
       setHasPendingIncomingImage(false);
       setDecodedColorGrid(null);
-      setSelectedTileIndices([]);
-      setTileSelectionAnchorIndex(null);
-      setColRangeEnabled(false);
+      clearSelectionWithImageRef.current = true;
       setIsParsingImage(true);
       setParseProgress(null);
       loadImageDataFromFile(file)
