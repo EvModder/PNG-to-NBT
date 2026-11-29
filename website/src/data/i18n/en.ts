@@ -387,6 +387,7 @@ export const enCatalog = {
     iceConversionInfo:
       "Ice has been selected for water-color\nRemember to convert it to water in-game",
     eyeblossomWarning: "Eyeblossom colors cycle day/night in Overworld",
+    notInSelection: "Does not apply to the selected tiles",
     noFillerNorthRowLine: "North-row shading requires filler placements",
     noFillerSuppressLine: "Suppress-shading requires filler placements",
     noFillerInGridLine: "Some shading-critical fillers are required inside the 128x128 grid",

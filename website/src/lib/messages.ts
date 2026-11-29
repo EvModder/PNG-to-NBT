@@ -540,6 +540,7 @@ export const messages = {
     northRowAlignmentInfo: catalog.preview.northRowAlignmentInfo,
     iceConversionInfo: catalog.preview.iceConversionInfo,
     eyeblossomWarning: catalog.preview.eyeblossomWarning,
+    notInSelection: catalog.preview.notInSelection,
     noFillerNorthRowLine: catalog.preview.noFillerNorthRowLine,
     noFillerSuppressLine: catalog.preview.noFillerSuppressLine,
     noFillerInGridLine: catalog.preview.noFillerInGridLine,

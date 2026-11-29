@@ -88,7 +88,7 @@ import { BASE_COLORS, TRANSPARENCY_BASE_INDEX, WATER_BASE_INDEX, Shade } from "@
 import { STORAGE_KEYS as LS_KEYS } from "@/data/storageKeys";
 import { getEnvironmentalSettings, isGrowthCoverEnabled, scopeEnvironmentalPalette } from "@/lib/environmentalSupport";
 import { getJoinedFlatAnalysis, getJoinedMapGeometry, getJoinedSelection } from "@/lib/tileGeometryJoined";
-import { getPlacementWarnings } from "@/lib/placementWarnings";
+import { getPlacementWarnings, placeSelectionWarnings } from "@/lib/placementWarnings";
 import { getCommonSupportChoices } from "@/lib/blockSupport";
 import { getDarkTheme, observeTheme, toggleTheme } from "@/lib/theme";
 import { scalePixelArt } from "@/lib/pixelArtScaling";
@@ -324,6 +324,10 @@ const EMPTY_MATERIAL_COUNTS: Readonly<MaterialCountsLike> = Object.freeze({
   fillerRoleCounts: EMPTY_FILLER_ROLE_COUNTS,
 });
 
+function usesEyeblossoms(blockCounts: Readonly<Record<string, number>>): boolean {
+  return Object.entries(blockCounts).some(([block, count]) => count > 0 && ["open_eyeblossom", "closed_eyeblossom"].includes(normalizeBlockId(block)));
+}
+
 function areTileAnalysesShallowEqual(left: readonly TileAnalysis[], right: readonly TileAnalysis[]): boolean {
   return left.length === right.length && left.every((tile, index) => tile === right[index]);
 }
@@ -467,6 +471,7 @@ function shouldUpdateMainThreadProgress(
 type ShapeWarning = {
   text: string;
   invalid: boolean;
+  inactive?: boolean;
 };
 type ModeOption = { value: BuildMode; label: string; disabled?: boolean; muted?: boolean };
 
@@ -2132,12 +2137,33 @@ const Index = () => {
     [effectiveSelectedTileIndices, tileAnalyses],
   );
   const activeOutputTileAnalyses = selectedTileIndices.length > 0 ? selectedTileAnalyses : tileAnalyses;
+  // A banner is shown for the whole image, so that selecting tiles moves nothing below it, and describes the selected tiles.
+  // One that concerns none of them is dimmed and keeps the wording for the whole image.
+  const selectionGeometryAnalyses = useMemo(
+    () => (selectedTileIndices.length > 0 ? selectedTileIndices.flatMap(index => tileGeometryAnalyses[index] ?? []) : tileGeometryAnalyses),
+    [selectedTileIndices, analysisResult],
+  );
+  const selectionFillerRoleCounts = useMemo(() => {
+    if (selectedTileIndices.length === 0) return aggregateFillerRoleCounts;
+    const counts = new Map<FillerRole, number>();
+    for (const tile of selectionGeometryAnalyses) {
+      for (const [role, count] of tile.fillerNeedStats?.roleCounts ?? []) counts.set(role, (counts.get(role) ?? 0) + count);
+    }
+    return counts;
+  }, [selectedTileIndices, selectionGeometryAnalyses, aggregateFillerRoleCounts]);
   // A setting-level notice, not a placement fault: these blocks stay valid on the floor.
+  const liftCounts = useMemo(
+    () => (!showLiftSupportNotice || !imageValid || !liftUnsupported || !mixSteps || !isSuppressStepsBuildMode(effectiveBuildMode) || isNorthSouthSuppressStepDirection ? []
+      : tileAnalyses.map(({ tile }) => countUnsupportedLifts(tile.colorGrid, mixedStepPalette, liftUnsupported))),
+    [showLiftSupportNotice, imageValid, liftUnsupported, mixSteps, effectiveBuildMode, isNorthSouthSuppressStepDirection, tileAnalyses, mixedStepPalette],
+  );
   const liftSupportWarning = useMemo(() => {
-    if (!showLiftSupportNotice || !imageValid || !liftUnsupported || !mixSteps || !isSuppressStepsBuildMode(effectiveBuildMode) || isNorthSouthSuppressStepDirection) return null;
-    const count = activeOutputTileAnalyses.reduce((sum, { tile }) => sum + countUnsupportedLifts(tile.colorGrid, mixedStepPalette, liftUnsupported), 0);
-    return count ? { ...messages.preview.liftSupportWarning(normalizeBlockId(effectiveSupportFillerBlock), count, liftUnsupported.blocks), invalid: false } : null;
-  }, [showLiftSupportNotice, imageValid, liftUnsupported, mixSteps, effectiveBuildMode, isNorthSouthSuppressStepDirection, activeOutputTileAnalyses, mixedStepPalette, effectiveSupportFillerBlock]);
+    const total = liftCounts.reduce((sum, count) => sum + count, 0);
+    if (!total || !liftUnsupported) return null;
+    const selected = effectiveSelectedTileIndices.reduce((sum, index) => sum + (liftCounts[index] ?? 0), 0);
+    return { ...messages.preview.liftSupportWarning(normalizeBlockId(effectiveSupportFillerBlock), selected || total, liftUnsupported.blocks),
+      invalid: false, inactive: !selected };
+  }, [liftCounts, liftUnsupported, effectiveSelectedTileIndices, effectiveSupportFillerBlock]);
   const selectionMaterialCountsSum = useMemo(
     () => aggregateMaterialCounts(selectedTileAnalyses.flatMap(tile => (tile.materialNeedStats ? [tile.materialNeedStats] : [])), "sum"),
     [selectedTileAnalyses],
@@ -2220,6 +2246,10 @@ const Index = () => {
   );
   const allTileMaterialCountsDisplaySum = useHeldValueWhilePending(
     hasCurrentMaterialAnalysis ? allTileMaterialCountsSum : EMPTY_MATERIAL_COUNTS,
+    holdResolvedMaterialUi,
+  );
+  const selectionMaterialCountsDisplaySum = useHeldValueWhilePending(
+    hasCurrentMaterialAnalysis ? selectionMaterialCountsSum : EMPTY_MATERIAL_COUNTS,
     holdResolvedMaterialUi,
   );
   // The answer is kept while the same image is recounted.
@@ -3144,14 +3174,6 @@ const Index = () => {
     (...roles: FillerRole[]) => roles.reduce((sum, role) => sum + (materialCountsDisplayView.fillerRoleCounts.get(role) ?? 0), 0),
     [materialCountsDisplayView],
   );
-  const aggregateCrubTechBreakableRequiredCount = getAggregateRequiredFillerRoleCount(
-    FillerRole.ShadeSuppressBreakable,
-    FillerRole.SupportBreakable,
-  );
-  const aggregateCrubTechPushableRequiredCount = getAggregateRequiredFillerRoleCount(
-    FillerRole.ShadeSuppressPushable,
-    FillerRole.SupportPushable,
-  );
   const aggregateLateFillerRequiredCount = getAggregateRequiredFillerRoleCount(FillerRole.ShadeSuppressLate);
   const aggregateDominateVoidFillerRequiredCount = getAggregateRequiredFillerRoleCount(FillerRole.ShadeVoidDominant);
   const aggregateRecessiveVoidFillerRequiredCount = getAggregateRequiredFillerRoleCount(FillerRole.ShadeVoidRecessive);
@@ -3507,35 +3529,38 @@ const Index = () => {
 	    imageValid &&
 	    tileGeometryAnalyses.length > 0 &&
 	    (effectiveForceZ129 || hasValidNorthRowShadeFiller || activeKeepSuppressExtras);
-  const noFillerWarning = useMemo(() => {
+  const describeNoFiller = useCallback((roleCounts: ReadonlyMap<FillerRole, number>, required: ReadonlyMap<FillerRole, number>, northRowSingleLine: boolean) => {
+    const count = (counts: ReadonlyMap<FillerRole, number>, ...roles: FillerRole[]) => roles.reduce((sum, role) => sum + (counts.get(role) ?? 0), 0);
     if (crubTechControlsActive2LayerSettings) {
+      const breakableCount = count(required, FillerRole.ShadeSuppressBreakable, FillerRole.SupportBreakable);
+      const pushableCount = count(required, FillerRole.ShadeSuppressPushable, FillerRole.SupportPushable);
       const parts: string[] = [];
-      if (aggregateCrubTechBreakableRequiredCount > 0) {
+      if (breakableCount > 0) {
         parts.push(
           crubTechShadeBreakableFillerShadingDisabled
             ? messages.preview.crubTechBreakableInvalid(
               effectiveCrubTechShadeBreakableFillerBlock,
-              aggregateCrubTechBreakableRequiredCount,
+              breakableCount,
             )
             : !isCrubTechBreakableValid(effectiveCrubTechShadeBreakableFillerBlock)
               ? messages.preview.crubTechBreakableBehaviorWarning(
                 effectiveCrubTechShadeBreakableFillerBlock,
-                aggregateCrubTechBreakableRequiredCount,
+                breakableCount,
               )
               : "",
         );
       }
-      if (aggregateCrubTechPushableRequiredCount > 0) {
+      if (pushableCount > 0) {
         parts.push(
           crubTechShadePushableFillerShadingDisabled
             ? messages.preview.crubTechPushableInvalid(
               effectiveCrubTechShadePushableFillerBlock,
-              aggregateCrubTechPushableRequiredCount,
+              pushableCount,
             )
             : !isCrubTechPushableValid(effectiveCrubTechShadePushableFillerBlock)
               ? messages.preview.crubTechPushableBehaviorWarning(
                 effectiveCrubTechShadePushableFillerBlock,
-                aggregateCrubTechPushableRequiredCount,
+                pushableCount,
               )
               : "",
         );
@@ -3545,12 +3570,15 @@ const Index = () => {
     }
     if (!showNoFillerWarning) return null;
     const parts: string[] = [];
-    const suppressLike = isSuppressBuildMode(effectiveBuildMode) || lateSuppressFillerCount > 0;
-    const blocking = hasInGridFillerNeed && suppressLike;
-    if (!blocking && northRowFillerCount > 0 && (showNooblineWarnings || !aggregateNorthRowSingleLine)) {
+    const lateCount = count(roleCounts, FillerRole.ShadeSuppressLate);
+    const inGridNeed = lateCount + count(roleCounts, FillerRole.ShadeSuppress, FillerRole.ShadeSuppressBreakable, FillerRole.ShadeSuppressPushable) > 0;
+    const northRowCount = count(roleCounts, FillerRole.ShadeNorthRow, FillerRole.ShadeNorthRowBreakable, FillerRole.ShadeNorthRowPushable);
+    const suppressLike = isSuppressBuildMode(effectiveBuildMode) || lateCount > 0;
+    const blocking = inGridNeed && suppressLike;
+    if (!blocking && northRowCount > 0 && (showNooblineWarnings || !northRowSingleLine)) {
       parts.push(messages.preview.noFillerNorthRowLine);
     }
-    if (hasInGridFillerNeed) {
+    if (inGridNeed) {
       parts.push(
         suppressLike
           ? messages.preview.noFillerSuppressLine
@@ -3563,22 +3591,24 @@ const Index = () => {
       blocking,
     };
   }, [
-    aggregateCrubTechBreakableRequiredCount,
-    aggregateCrubTechPushableRequiredCount,
     effectiveBuildMode,
     effectiveCrubTechShadeBreakableFillerBlock,
     effectiveCrubTechShadePushableFillerBlock,
     effectiveShadeFillerBlock,
-    hasInGridFillerNeed,
-    lateSuppressFillerCount,
-    northRowFillerCount,
-    aggregateNorthRowSingleLine,
     crubTechShadeBreakableFillerShadingDisabled,
     crubTechShadePushableFillerShadingDisabled,
     showNoFillerWarning,
     showNooblineWarnings,
     crubTechControlsActive2LayerSettings,
   ]);
+  const noFillerWarning = useMemo(() => {
+    const ofImage = describeNoFiller(aggregateFillerRoleCounts, allTileMaterialCountsDisplaySum.fillerRoleCounts, aggregateNorthRowSingleLine);
+    // An error stops the whole image from being generated, whichever tiles are selected.
+    if (!ofImage || ofImage.blocking) return ofImage;
+    return describeNoFiller(selectionFillerRoleCounts, selectionMaterialCountsDisplaySum.fillerRoleCounts, selectionGeometryAnalyses.every(tile => tile.northRowSingleLine))
+      ?? { ...ofImage, inactive: true };
+  }, [describeNoFiller, aggregateFillerRoleCounts, allTileMaterialCountsDisplaySum, aggregateNorthRowSingleLine,
+    selectionFillerRoleCounts, selectionMaterialCountsDisplaySum, selectionGeometryAnalyses]);
   const canGenerate = imageValid && missingBlockCount === 0 && !noFillerWarning?.blocking;
   const waterSideSupportWarning = useMemo<ShapeWarning | null>(() => {
     if (!showWaterSideSupportWarning) return null;
@@ -3586,9 +3616,10 @@ const Index = () => {
     return {
       text: messages.preview.waterSideSupportWarning(value, supportFillerDisabled),
       invalid: true,
+      inactive: !selectionFillerRoleCounts.get(FillerRole.SupportWaterSides),
     };
-  }, [showWaterSideSupportWarning, effectiveSupportFillerBlock, supportFillerDisabled]);
-  const vsFillerWarning = useMemo<ShapeWarning | null>(() => {
+  }, [showWaterSideSupportWarning, effectiveSupportFillerBlock, supportFillerDisabled, selectionFillerRoleCounts]);
+  const describeVsFillers = useCallback((required: ReadonlyMap<FillerRole, number>): ShapeWarning | null => {
     type VsEntry = {
       label: string;
       value: string;
@@ -3601,7 +3632,7 @@ const Index = () => {
       value: string,
       noobPixels: number,
     ): VsEntry | null => {
-      if (!show) return null;
+      if (!show || noobPixels <= 0) return null;
       return { label, value, invalid: isShadeFillerDisabled(value), noobPixels };
     };
     const formatInvalid = (entry: VsEntry) => messages.preview.vsFillerInvalid(entry.label, entry.value, entry.noobPixels);
@@ -3612,13 +3643,13 @@ const Index = () => {
       showDominateVoidFillerInput,
       messages.fillers.dominateVoidWarningLabel,
       effectiveDominateVoidFillerBlock,
-      aggregateDominateVoidFillerRequiredCount,
+      required.get(FillerRole.ShadeVoidDominant) ?? 0,
     );
     const recessive = makeEntry(
       showRecessiveVoidFillerInput,
       messages.fillers.recessiveVoidWarningLabel,
       effectiveRecessiveVoidFillerBlock,
-      aggregateRecessiveVoidFillerRequiredCount,
+      required.get(FillerRole.ShadeVoidRecessive) ?? 0,
     );
 
     if (!dominant && !recessive) return null;
@@ -3653,42 +3684,58 @@ const Index = () => {
     showDominateVoidFillerInput,
     showRecessiveVoidFillerInput,
     showVsFillerWarnings,
-    aggregateDominateVoidFillerRequiredCount,
-    aggregateRecessiveVoidFillerRequiredCount,
   ]);
+  const vsFillerWarning = useMemo(() => {
+    const ofImage = describeVsFillers(allTileMaterialCountsDisplaySum.fillerRoleCounts);
+    return ofImage && (describeVsFillers(selectionMaterialCountsDisplaySum.fillerRoleCounts) ?? { ...ofImage, inactive: true });
+  }, [describeVsFillers, allTileMaterialCountsDisplaySum, selectionMaterialCountsDisplaySum]);
   const lateFillerWarning = useMemo<ShapeWarning | null>(() => {
     if (!showLateFillerInput || aggregateLateFillerRequiredCount <= 0 || !lateFillerShadingDisabled) return null;
     const value = suppress2LayerLateFillerBlock.trim() || effectiveShadeFillerBlock;
+    const selected = selectionMaterialCountsDisplaySum.fillerRoleCounts.get(FillerRole.ShadeSuppressLate) ?? 0;
     return {
-      text: messages.preview.lateFillerInvalid(value, aggregateLateFillerRequiredCount),
+      text: messages.preview.lateFillerInvalid(value, selected || aggregateLateFillerRequiredCount),
       invalid: true,
+      inactive: !selected,
     };
   }, [
     showLateFillerInput,
     aggregateLateFillerRequiredCount,
+    selectionMaterialCountsDisplaySum,
     lateFillerShadingDisabled,
     suppress2LayerLateFillerBlock,
     effectiveShadeFillerBlock,
   ]);
 
-  const { supportChoiceWarning, placementWarnings } = useMemo(() => {
-    // Placements are checked with the materials, tile by tile. Until those are current, the shapes or the settings are not.
-    const warnings = imageValid && hasCurrentMaterialAnalysis
-      ? checkPlacements(joinedExport ? [joinedExport.shape] : activeOutputTileAnalyses.flatMap(tile => tile.supportShape ? [tile.supportShape] : [])) : [];
-    let supportChoiceWarning: ReturnType<typeof messages.preview.fragileSupportOverrideWarning> | null = null;
+  const describePlacements = useCallback((shapes: readonly GeneratedShape[], tiles: readonly TileAnalysis[]) => {
+    const warnings = imageValid ? checkPlacements(shapes) : [];
+    let supportChoiceWarning = null as (ReturnType<typeof messages.preview.fragileSupportOverrideWarning> & { inactive?: boolean }) | null;
     const placementWarnings = warnings.flatMap(({ kind, blocks, invalid, world, support, missingPlacements, canSelectPodzol, spreadable }) => {
       const message = messages.preview.placementWarning(kind, blocks, support, missingPlacements, spreadable);
       if (kind === "autoSupport" && hasCurrentMaterialAnalysis) {
         supportChoiceWarning = messages.preview.fragileSupportOverrideWarning(getCommonSupportChoices(blocks,
-          activeOutputTileAnalyses.flatMap(tile => [...tile.materialNeedStats?.supportNeeds.constrainedBlocks ?? []]),
+          tiles.flatMap(tile => [...tile.materialNeedStats?.supportNeeds.constrainedBlocks ?? []]),
           [...usedColorKeys].map(key => resolveAssignedColorBlock(parseColorRefKey(key), buildSelections)).concat(uiFillerAssignments.map(a => a.block)),
           MINECRAFT_VERSIONS[minecraftVersion].dataVersion));
         return [];
       }
-      return [{ ...message, kind, invalid, world, canSelectPodzol }];
+      return [{ ...message, kind, invalid, world, canSelectPodzol, support, inactive: false }];
     });
     return { supportChoiceWarning, placementWarnings };
-  }, [imageValid, joinedExport, activeOutputTileAnalyses, checkPlacements, buildSelections, uiFillerAssignments, minecraftVersion, hasCurrentMaterialAnalysis, usedColorKeys]);
+  }, [imageValid, checkPlacements, buildSelections, uiFillerAssignments, minecraftVersion, hasCurrentMaterialAnalysis, usedColorKeys]);
+  const { supportChoiceWarning, placementWarnings } = useMemo(() => {
+    // Placements are checked with the materials, tile by tile. Until those are current, the shapes or the settings are not.
+    if (!hasCurrentMaterialAnalysis) return describePlacements([], []);
+    const shapesOf = (tiles: readonly TileAnalysis[]) => tiles.flatMap(tile => tile.supportShape ? [tile.supportShape] : []);
+    const ofSelection = describePlacements(joinedExport ? [joinedExport.shape] : shapesOf(activeOutputTileAnalyses), activeOutputTileAnalyses);
+    if (activeOutputTileAnalyses.length === tileAnalyses.length) return ofSelection;
+    // Tile by tile, since tiles are only combined for the selection. Each tile's warnings are cached.
+    const ofImage = describePlacements(shapesOf(tileAnalyses), tileAnalyses);
+    return {
+      supportChoiceWarning: ofSelection.supportChoiceWarning ?? (ofImage.supportChoiceWarning && { ...ofImage.supportChoiceWarning, inactive: true }),
+      placementWarnings: placeSelectionWarnings(ofImage.placementWarnings, ofSelection.placementWarnings),
+    };
+  }, [hasCurrentMaterialAnalysis, describePlacements, joinedExport, activeOutputTileAnalyses, tileAnalyses]);
 
   // Until the materials are counted, the image alone tells which colors the selected tiles build.
   const selectionImageStats = useMemo(
@@ -3735,21 +3782,21 @@ const Index = () => {
   const previewAnalysisDisplay = useHeldValueWhilePending(
     {
       missingBlockCount,
-      usesEyeblossoms: imageValid && Object.entries(materialCountsDisplayView.blockCounts).some(
-        ([block, count]) => count > 0 && ["open_eyeblossom", "closed_eyeblossom"].includes(normalizeBlockId(block)),
-      ),
+      eyeblossomWarning: imageValid && usesEyeblossoms(allTileMaterialCountsDisplaySum.blockCounts)
+        ? { text: messages.preview.eyeblossomWarning, invalid: false, inactive: !usesEyeblossoms(materialCountsDisplayView.blockCounts) } : null,
       noFillerWarning,
       suppressNorthSouthWarning,
       liftSupportWarning,
       waterSideSupportWarning,
       fragileSupportOverrideWarning: supportChoiceWarning,
-      unsupportedScaffoldFiller: placementWarnings.some(w => w.kind === "scaffoldSupportFiller"),
+      unsupportedScaffoldFiller: placementWarnings.some(w => !w.inactive && w.kind === "scaffoldSupportFiller"),
       placementWarnings: placementWarnings.filter(w => w.kind !== "scaffoldSupportFiller" || !fillerUiVisibilityState.showSupportFillerInput),
       vsFillerWarning,
       lateFillerWarning,
       showNorthRowAlignmentInfo,
       canGenerate,
       imageHasWater,
+      selectionHasWater: activeOutputTileAnalyses.some(tile => tile.hasWater),
       showVsFillersInPreviewToggle,
       showUsageInfo: !!paletteUsageInfo && imageValid,
       numUniqueColorShadesForPart: selectedTileMaterialNeedStats?.numUniqueColorShadesForPart ?? (selectionImageStats?.paletteUsageInfo.uniqueShadeCount ?? 0),

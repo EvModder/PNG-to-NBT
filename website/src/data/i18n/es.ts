@@ -380,6 +380,7 @@ export const esCatalog = {
     iceConversionInfo:
       "Se seleccionó hielo para el color del agua\nRecuerda convertirlo en agua en el juego",
     eyeblossomWarning: "Las flores de ojo alternan día/noche en el Overworld",
+    notInSelection: "No se aplica a los mapas seleccionados",
     noFillerNorthRowLine: "El sombreado de la fila norte requiere rellenos",
     noFillerSuppressLine: "El sombreado de supresión requiere rellenos",
     noFillerInGridLine: "Se requieren algunos rellenos críticos de sombreado dentro de la cuadrícula de 128x128",

@@ -38,6 +38,8 @@ type ListedBlocks = { before: string; blocks: readonly string[]; after: string; 
 type PreviewWarning = {
   text: string;
   invalid: boolean;
+  // Shown for the whole image; it concerns none of the selected tiles.
+  inactive?: boolean;
   detail?: string;
   listedBlocks?: ListedBlocks;
 };
@@ -74,8 +76,8 @@ type PanelImagePreviewProps = {
   hasPresetColors: boolean;
   imageValid: boolean;
   missingBlockCount: number;
-  usesEyeblossoms: boolean;
-  noFillerWarning: { text: string; blocking: boolean } | null;
+  eyeblossomWarning: PreviewWarning | null;
+  noFillerWarning: { text: string; blocking: boolean; inactive?: boolean } | null;
   suppressNorthSouthWarning: string | null;
   liftSupportWarning: PreviewWarning | null;
   waterSideSupportWarning: PreviewWarning | null;
@@ -94,6 +96,7 @@ type PanelImagePreviewProps = {
     height: number | null; hasTransparency: boolean;
   };
   imageHasWater: boolean;
+  selectionHasWater: boolean;
   usesIceForWater: boolean;
   clearImage: () => void;
   handleConvertAndDownload: () => void;
@@ -192,6 +195,7 @@ function WarningBanner({
   text,
   tone,
   invalid = false,
+  inactive = false,
   warningHeadline = false,
   detail,
   listedBlocks,
@@ -204,6 +208,7 @@ function WarningBanner({
   // notice: a reminder of work to do in the game, which nothing on the site resolves.
   tone: "error" | "warning" | "notice" | "muted";
   invalid?: boolean;
+  inactive?: boolean;
   warningHeadline?: boolean;
   detail?: string;
   listedBlocks?: ListedBlocks;
@@ -226,7 +231,8 @@ function WarningBanner({
   const headlineEnd = warningHeadline ? text.indexOf("\n") : -1;
 
   return (
-    <div className={className} title={detail}>
+    <div className={`${className}${inactive ? " opacity-50" : ""}`}
+      title={inactive ? [messages.preview.notInSelection, detail].filter(Boolean).join("\n") : detail}>
       <p className={`text-xs font-medium whitespace-pre-line break-words ${textClassName}`}>
         {listedBlocks ? <FittedBlockList key={text} {...listedBlocks}
           onSelect={listedChoices?.length ? onSelectSupport : undefined} selectable={listedChoices} /> : headlineEnd < 0 ? text : <>
@@ -351,7 +357,7 @@ export function PanelImagePreview({
   hasPresetColors,
   imageValid,
   missingBlockCount,
-  usesEyeblossoms,
+  eyeblossomWarning,
   noFillerWarning,
   suppressNorthSouthWarning,
   liftSupportWarning,
@@ -368,6 +374,7 @@ export function PanelImagePreview({
   canGenerate,
   joinedExportSettings,
   imageHasWater,
+  selectionHasWater,
   usesIceForWater,
   clearImage,
   handleConvertAndDownload,
@@ -687,10 +694,10 @@ export function PanelImagePreview({
           {!fragileSupportOverrideWarning.supports.length && <button type="button" className="block underline underline-offset-2 hover:text-foreground"
             onClick={() => setAutoPickSupports(true)}>{messages.preview.autoPickSupports}</button>}
         </WarningBanner>}
-        {noFillerWarning && <WarningBanner text={noFillerWarning.text} tone={noFillerWarning.blocking ? "error" : "warning"} />}
-        {lateFillerWarning && <WarningBanner text={lateFillerWarning.text} tone="warning" invalid={lateFillerWarning.invalid} />}
-        {vsFillerWarning?.invalid && <WarningBanner text={vsFillerWarning.text} tone="warning" invalid warningHeadline />}
-        {waterSideSupportWarning && <WarningBanner text={waterSideSupportWarning.text} tone="warning" invalid={waterSideSupportWarning.invalid} />}
+        {noFillerWarning && <WarningBanner {...noFillerWarning} tone={noFillerWarning.blocking ? "error" : "warning"} />}
+        {lateFillerWarning && <WarningBanner {...lateFillerWarning} tone="warning" />}
+        {vsFillerWarning?.invalid && <WarningBanner {...vsFillerWarning} tone="warning" warningHeadline />}
+        {waterSideSupportWarning && <WarningBanner {...waterSideSupportWarning} tone="warning" />}
         {placementWarnings.filter(w => !w.world).map(warning => <WarningBanner key={`${warning.text}|${warning.detail ?? ""}`} {...warning} tone="warning">
           {warning.suggestSupportModes && <> [{[SupportMode.Fragile, SupportMode.All].map((mode, i) => (
             <Fragment key={mode}>
@@ -703,12 +710,12 @@ export function PanelImagePreview({
             </Fragment>
           ))}]</>}
         </WarningBanner>)}
-        {usesEyeblossoms && <WarningBanner text={messages.preview.eyeblossomWarning} tone="warning" />}
+        {eyeblossomWarning && <WarningBanner {...eyeblossomWarning} tone="warning" />}
         {placementWarnings.filter(w => w.world).map(warning => <WarningBanner key={warning.kind} {...warning} tone="warning"
           listedChoices={warning.canSelectPodzol ? ["podzol"] : undefined} onSelectSupport={onSelectSupport} />)}
         {suppressNorthSouthWarning && <WarningBanner text={suppressNorthSouthWarning} tone="warning" />}
-        {vsFillerWarning && !vsFillerWarning.invalid && <WarningBanner text={vsFillerWarning.text} tone="notice" />}
-        {canGenerate && imageHasWater && usesIceForWater && <WarningBanner text={messages.preview.iceConversionInfo} tone="notice" />}
+        {vsFillerWarning && !vsFillerWarning.invalid && <WarningBanner {...vsFillerWarning} tone="notice" />}
+        {canGenerate && imageHasWater && usesIceForWater && <WarningBanner text={messages.preview.iceConversionInfo} tone="notice" inactive={!selectionHasWater} />}
         {liftSupportWarning && <WarningBanner {...liftSupportWarning} tone="muted" />}
         {showNorthRowAlignmentInfo && <WarningBanner text={messages.preview.northRowAlignmentInfo} tone="muted" />}
       </>}

@@ -4,6 +4,7 @@
  *
  * Public API:
  * - getPlacementWarnings()
+ * - placeSelectionWarnings()
  *
  * Callers:
  * - src/Index.tsx
@@ -243,6 +244,36 @@ export function getPlacementWarnings(
     combined.set(kindGroup(both), { ...a, kind: both, blocks: [...new Set([...a.blocks, ...b.blocks])].sort() });
   }
   return [...combined.values()].sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind));
+}
+
+// A hazard and its heads-up, and ice and snow apart or together, are one concern worded for what was found.
+const FAMILIES: Partial<Record<Kind, string>> = {
+  tntIgnition: "tnt", tnt: "tnt",
+  iceMelt: "cold", snowMelt: "cold", iceSnowMelt: "cold", meltRisk: "cold", snowRisk: "cold", iceSnowRisk: "cold",
+};
+
+// Callers:
+// - src/Index.tsx
+//
+// The image's warnings in their order, each replaced by the selection's wording of it: the same warning, else another of its family.
+// One that concerns none of the selected tiles is kept as inactive, so that selecting tiles moves nothing.
+// A selection warning with no place among the image's follows them.
+export function placeSelectionWarnings<T extends { kind: Kind; support?: string }>(ofImage: readonly T[], ofSelection: readonly T[]): (T & { inactive: boolean })[] {
+  const left = new Set(ofSelection);
+  const take = (matches: (warning: T) => boolean) => {
+    const found = [...left].find(matches);
+    if (found) left.delete(found);
+    return found;
+  };
+  const same = ofImage.map(warning => take(other => other.kind === warning.kind && other.support === warning.support));
+  return [
+    ...ofImage.map((warning, index) => {
+      const family = FAMILIES[warning.kind];
+      const placed = same[index] ?? (family && take(other => FAMILIES[other.kind] === family));
+      return placed ? { ...placed, inactive: false } : { ...warning, inactive: true };
+    }),
+    ...[...left].map(warning => ({ ...warning, inactive: false })),
+  ];
 }
 
 function analyzePlacementWarnings(
