@@ -118,10 +118,14 @@ assert.equal(await recovered, 2);
 
 const navigatorDescriptor = Object.getOwnPropertyDescriptor(globalThis, "navigator");
 try {
-  for (const [cores, size] of [[undefined, 2], [0, 2], [1, 2], [2, 2], [4, 3], [32, 4]] as const) {
-    Object.defineProperty(globalThis, "navigator", { configurable: true, value: cores === undefined ? undefined : { hardwareConcurrency: cores } });
+  // Two workers per three cores, and eight are the most that pay. Low or unreported memory on a small device keeps to four.
+  for (const [cores, memory, size] of [[undefined, undefined, 2], [0, undefined, 2], [1, undefined, 2], [2, undefined, 2], [4, undefined, 3],
+    [6, undefined, 4], [8, undefined, 5], [32, undefined, 8], [4, 8, 3], [6, 8, 4], [8, 8, 5], [10, 8, 7], [12, 8, 8], [16, 8, 8],
+    [16, 4, 4], [32, 0.5, 4]] as const) {
+    Object.defineProperty(globalThis, "navigator", { configurable: true,
+      value: cores === undefined ? undefined : { hardwareConcurrency: cores, ...(memory && { deviceMemory: memory }) } });
     const lazy = createWorkerPool(() => { throw new Error("Unused workers must not start"); });
-    assert.equal(lazy.size, size);
+    assert.equal(lazy.size, size, `${cores} cores, ${memory} GB`);
   }
 } finally {
   if (navigatorDescriptor) Object.defineProperty(globalThis, "navigator", navigatorDescriptor);

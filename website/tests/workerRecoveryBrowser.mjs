@@ -36,7 +36,7 @@ try {
           const before = sent;
           const work = Promise.allSettled(Array.from({ length: 64 }, (_, i) =>
             getTileBaseGeometry(`${cycle}:${i}`, input, () => {}, controller.signal)));
-          if (sent - before > 4) throw new Error("Queued geometry was copied into busy workers");
+          if (sent - before > 8) throw new Error("Queued geometry was copied into busy workers");
           await new Promise(resolve => setTimeout(resolve, 20));
           const beforeAbort = sent;
           controller.abort();

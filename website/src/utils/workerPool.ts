@@ -6,12 +6,23 @@
  * - src/lib/tileGeometryWorkerClient.ts
  * - src/lib/tileParsingWorkerClient.ts
  */
+// As many workers as the device has use for.
+// Generating a tile keeps about one and a half cores busy, the worker's and the garbage collector's, so two workers fill three cores.
+// On 16 cores a ninth worker gained nothing.
+// Each also holds a tile's geometry while it works, over 100 MB for a large image, so a device short of memory keeps to four.
+// Only Chromium reports memory, as at most 8 GB; elsewhere the cores stand in.
+function getWorkerCount(): number {
+  if (typeof navigator === "undefined") return 2;
+  const cores = navigator.hardwareConcurrency || 2;
+  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? (cores >= 8 ? 8 : 4);
+  return Math.max(2, Math.min(memory >= 8 ? 8 : 4, Math.round(cores * 2 / 3)));
+}
+
 export function createWorkerPool<Request, Result>(createWorker: () => Worker) {
   type Options = { transfer?: Transferable[]; affinity?: object; onProgress?: (completed: number) => void; signal?: AbortSignal };
   type Job = { id: number; request: Request; options: Options; resolve: (result: Result) => void; reject: (error: unknown) => void; abort: () => void; slot?: Slot };
   type Slot = { worker?: Worker; job?: Job };
-  const concurrency = typeof navigator === "undefined" ? 2 : navigator.hardwareConcurrency || 2;
-  const slots: Slot[] = Array.from({ length: Math.max(2, Math.min(4, concurrency - 1)) }, () => ({}));
+  const slots: Slot[] = Array.from({ length: getWorkerCount() }, () => ({}));
   const affinity = new WeakMap<object, Slot>();
   const queue = new Map<number, Job>();
   let nextId = 0;
