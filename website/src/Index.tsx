@@ -1700,6 +1700,10 @@ const Index = () => {
       .filter(shade => usedWaterShades.has(shade))
       .map(shade => ({ shade, value: currentWaterDrops[shade] }));
 
+  // Cached per shape. The banners and the analysis that fills their cache share these settings.
+  const checkPlacements = useCallback((shapes: readonly GeneratedShape[]) => getPlacementWarnings(shapes,
+    buildSelections, uiFillerAssignments, effectiveApplySupportFloorYs, effectiveBuildMode, crubTechControlsActive2LayerSettings),
+  [buildSelections, uiFillerAssignments, effectiveApplySupportFloorYs, effectiveBuildMode, crubTechControlsActive2LayerSettings]);
   useEffect(() => {
     if (tileGeometryAnalyses.length === 0) {
       previousMaterialInputsRef.current = null;
@@ -1783,6 +1787,8 @@ const Index = () => {
 
     setIsAnalyzingMaterials(true);
     setMaterialAnalysisProgress(totalTiles > 1 ? { completed: 0, total: totalTiles } : null);
+    // The banners read each shape's placement warnings from a cache, once the counts are current.
+    // Checking each tile as it is counted fills it, so that no render checks every tile at once.
 
     void (async () => {
       await yieldToMainThread();
@@ -1807,6 +1813,7 @@ const Index = () => {
             materialNeedStats,
           });
         }
+        if (tile.supportShape) checkPlacements([tile.supportShape]);
 
         if (cancelled) return;
         if (totalTiles > 1) {
@@ -3516,8 +3523,9 @@ const Index = () => {
   ]);
 
   const { supportChoiceWarning, placementWarnings } = useMemo(() => {
-    const warnings = imageValid ? getPlacementWarnings(activeOutputTileAnalyses.flatMap(tile => tile.supportShape ? [tile.supportShape] : []),
-      buildSelections, uiFillerAssignments, effectiveApplySupportFloorYs, effectiveBuildMode, crubTechControlsActive2LayerSettings) : [];
+    // Placements are checked with the materials, tile by tile. Until those are current, the shapes or the settings are not.
+    const warnings = imageValid && hasCurrentMaterialAnalysis
+      ? checkPlacements(activeOutputTileAnalyses.flatMap(tile => tile.supportShape ? [tile.supportShape] : [])) : [];
     let supportChoiceWarning: ReturnType<typeof messages.preview.fragileSupportOverrideWarning> | null = null;
     const placementWarnings = warnings.flatMap(({ kind, blocks, invalid, world, support, missingPlacements, canSelectPodzol, spreadable }) => {
       const message = messages.preview.placementWarning(kind, blocks, support, missingPlacements, spreadable);
@@ -3531,7 +3539,7 @@ const Index = () => {
       return [{ ...message, kind, invalid, world, canSelectPodzol }];
     });
     return { supportChoiceWarning, placementWarnings };
-  }, [imageValid, activeOutputTileAnalyses, buildSelections, uiFillerAssignments, effectiveApplySupportFloorYs, effectiveBuildMode, crubTechControlsActive2LayerSettings, minecraftVersion, hasCurrentMaterialAnalysis, usedColorKeys]);
+  }, [imageValid, activeOutputTileAnalyses, checkPlacements, buildSelections, uiFillerAssignments, minecraftVersion, hasCurrentMaterialAnalysis, usedColorKeys]);
 
   // Keep small-image notices and counts together; larger jobs use their live loading state.
   const previewAnalysisDisplay = useHeldValueWhilePending(
