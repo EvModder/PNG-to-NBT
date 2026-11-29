@@ -1,20 +1,18 @@
 /**
  * Public API:
- * - PanelColorBlockTable()
+ * - PanelColorBlockTable
  *
  * Callers:
  * - src/Index.tsx
  */
-import {
-  useCallback,
+import { memo, useCallback,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type CSSProperties,
   type Dispatch,
-  type SetStateAction,
-} from "react";
+  type SetStateAction, } from "react";
 import { Glasses, Minus, PanelRightClose, PanelRightOpen, Plus } from "lucide-react";
 import { getBlockWikiUrl } from "@/data/blockWiki";
 import { DEFAULT_COLOR_ROW_ORDER } from "@/data/colorSortOrder";
@@ -151,7 +149,8 @@ function wouldReorderColumnOrder(order: ColumnId[], from: ColumnId, indicator: C
 
 // Callers:
 // - src/Index.tsx
-export function PanelColorBlockTable({
+// Memoized: progress updates re-render the page many times a second while its props stay the same.
+export const PanelColorBlockTable = memo(function PanelColorBlockTable({
   minecraftVersion,
   isStackedLayout,
   imageValid,
@@ -1035,4 +1034,4 @@ export function PanelColorBlockTable({
       )}
     </>
   );
-}
+});

@@ -370,6 +370,15 @@ function useHeldValueWhilePending<T>(value: T, pending: boolean): T {
   return pending ? heldValueRef.current : value;
 }
 
+// A handler for memoized panels: its identity never changes, and it runs the version of the latest render.
+function useStableHandler<Args extends unknown[], Result>(handler: (...args: Args) => Result): (...args: Args) => Result {
+  const latest = useRef(handler);
+  useLayoutEffect(() => {
+    latest.current = handler;
+  });
+  return useCallback((...args: Args) => latest.current(...args), []);
+}
+
 function hasCurrentTileGeometryAnalyses(
   parsedTiles: readonly ParsedColorGridTile[],
   tileGeometryAnalyses: readonly TileGeometryAnalysis[],
@@ -2116,7 +2125,7 @@ const Index = () => {
     hasCurrentMaterialAnalysis ? allTileMaterialCountsSum : EMPTY_MATERIAL_COUNTS,
     holdResolvedMaterialUi,
   );
-  const formatRequiredCount = (count: number) => (showStacks ? formatStacks(count) : count);
+  const formatRequiredCount = useCallback((count: number) => (showStacks ? formatStacks(count) : count), [showStacks]);
 
   const builtinPreset = getBuiltinPreset(preset.name);
   const isBuiltinUnedited = builtinPreset ? arePresetBlocksEqual(builtinPreset.selectedBlocks, preset.selectedBlocks)
@@ -2372,7 +2381,7 @@ const Index = () => {
     }
   }, [pendingTransparentMaterialRefresh, imageData, imageValid, hasCurrentMaterialAnalysis, previewBusy]);
 
-  const updateBlock = (baseIndex: number, block: string, choice?: "replace" | "fallback") => {
+  const updateBlock = useStableHandler((baseIndex: number, block: string, choice?: "replace" | "fallback") => {
     const nextBlock = sanitizeUserBlockEntry(block);
     if (!choice && nextBlock === effectiveSelectedBlocks[baseIndex] && (nextBlock || !preset.selectedBlocks[baseIndex])) return;
     const next = updatePresetBlockSelection(preset, baseIndex, nextBlock, minecraftVersion, choice);
@@ -2384,7 +2393,7 @@ const Index = () => {
     applyPresetAndCustomColorUpdate(
       next.selectedBlocks, customColors, selectedBlocksCustom, next.blockFallbacks ?? {},
     );
-  };
+  });
 
   const changeMinecraftVersion = (version: MinecraftVersion) => {
     if (version === minecraftVersion) return;
@@ -2868,7 +2877,7 @@ const Index = () => {
     void runConvertAndDownload(true);
   };
 
-  const addCustomColor = () => {
+  const addCustomColor = useStableHandler(() => {
     const block = sanitizeUserBlockEntry(newCustom.block);
     if (!block) return;
     let r = 0, g = 0, b = 0;
@@ -2888,7 +2897,7 @@ const Index = () => {
       };
     });
     if (added) setNewCustom({ r: "", g: "", b: "", block: "" });
-  };
+  });
 
   const handleCustomChannelChange = useCallback((channel: "r" | "g" | "b", value: string) => {
     setNewCustom(prev => ({ ...prev, [channel]: sanitizeCustomRgbDraftValue(value) }));
@@ -2927,10 +2936,10 @@ const Index = () => {
     applyPresetAndCustomColorUpdate(nextPresetBlocks, nextCustomState.customColors, nextCustomState.selectedBlocksCustom, nextFallbacks);
   }, [applyPresetAndCustomColorUpdate, customColors, selectedBlocksCustom, preset.selectedBlocks, preset.blockFallbacks]);
 
-  const copyColorToClipboard = (r: number, g: number, b: number, position: { x: number; y: number }) => {
+  const copyColorToClipboard = useStableHandler((r: number, g: number, b: number, position: { x: number; y: number }) => {
     const hex = `#${[r, g, b].map(c => c.toString(16).padStart(2, "0")).join("")}`;
     navigator.clipboard.writeText(hex).then(() => setCopiedColor(position), console.error);
-  };
+  });
   useEffect(() => {
     if (!copiedColor) return;
     const timeout = setTimeout(() => setCopiedColor(null), 1500);

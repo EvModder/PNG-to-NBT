@@ -1,19 +1,17 @@
 /**
  * Public API:
- * - PanelCustomColors()
+ * - PanelCustomColors
  *
  * Callers:
  * - src/Index.tsx
  */
-import {
-  cloneElement,
+import { memo, cloneElement,
   useCallback,
   useMemo,
   useState,
   type Dispatch,
   type ReactNode,
-  type SetStateAction,
-} from "react";
+  type SetStateAction, } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { BASE_COLORS, Shade } from "@/data/mapColors";
 import { getBlockIconAsset } from "@/lib/blockIconAtlas";
@@ -158,7 +156,8 @@ function sortCustomRows(
 
 // Callers:
 // - src/Index.tsx
-export function PanelCustomColors({
+// Memoized: progress updates re-render the page many times a second while its props stay the same.
+export const PanelCustomColors = memo(function PanelCustomColors({
   isStackedLayout,
   customColors,
   selectedBlocksCustom,
@@ -643,4 +642,4 @@ export function PanelCustomColors({
       )}
     </>
   );
-}
+});
