@@ -50,6 +50,7 @@ import { SupportMode, type BlockDisplayMode, type ColumnId, type SortDir, type S
 // - src/lib/environmentalSupport.ts
 // - src/lib/fillerRules.ts
 // - src/lib/mixedStepHeights.ts
+// - src/lib/placementWarnings.ts
 // - src/lib/shapeModel.ts
 export const DEFAULT_ACTIVE_PRESET_NAME = "Fullblock";
 export const DEFAULT_SUPPORT_FILLER_BLOCK = "cobblestone";

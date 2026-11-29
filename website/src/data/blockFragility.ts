@@ -16,6 +16,7 @@
  * - src/lib/environmentalSupport.ts
  * - src/lib/mixedStepHeights.ts
  * - src/lib/placementWarnings.ts
+ * - src/lib/shapeAnalysis.ts
  * - src/lib/shapeModel.ts
  */
 const DIRT_SUPPORTED_FLOWERS = [
@@ -217,6 +218,7 @@ export function isFallingBlock(blockId: string): boolean {
 // - src/lib/environmentalSupport.ts
 // - src/lib/mixedStepHeights.ts
 // - src/lib/placementWarnings.ts
+// - src/lib/shapeAnalysis.ts
 // - src/lib/shapeModel.ts
 export function isFragileBlock(blockId: string): boolean {
   const id = getBaseBlockId(blockId);

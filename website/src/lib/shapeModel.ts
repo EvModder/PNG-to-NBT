@@ -6,10 +6,9 @@
  * - parseShapeCoordKey()
  * - NO_SUPPORT_FLOORS
  * - isWithinShapeBounds()
- * - shouldIncludeFragileSupportCell()
  * - resolveShapeColorBlockName()
  * - resolveShapeFiller()
- * - resolveShapeBlockName()
+ * - createShapeResolver()
  *
  * Callers:
  * - src/lib/nbtExport.ts
@@ -35,7 +34,6 @@ import { normalizeBlockId, resolveAssignedColorBlock, resolveExportBlockName, ty
 // Callers:
 // - src/lib/nbtExport.ts
 // - src/lib/placementWarnings.ts
-// - src/lib/shapeAnalysis.ts
 //
 // The block a color cell places: its assigned block, or for filler-role cells the
 // filler assignment, with the same validity rules as filler cells.
@@ -49,37 +47,21 @@ export function resolveShapeColorBlockName(
   return block ? resolveExportBlockName(block) : null;
 }
 
-// Resolve actual exports, including omitted floors, optional supports and soil overrides.
-// Callers:
-// - src/lib/placementWarnings.ts
-export function resolveShapeBlockName(
-  part: ShapePart, coord: number, selections: ColorBlockSelections,
-  fillers: Map<FillerRole, string>, assumeFloor: boolean,
-): string {
-  const cell = part.cells.get(coord);
-  if (!cell) return "";
-  if (isShapeColorCell(cell)) return resolveShapeColorBlockName(cell, selections, fillers) ?? "";
-  const [x, y, z] = parseShapeCoordKey(coord);
-  if (!isWithinShapeBounds({ x, y, z }, part.bounds, assumeFloor ? part.supportFloorYs : NO_SUPPORT_FLOORS)) return "";
-  return resolveShapeFiller(part, coord, cell, selections, fillers)?.blockName ?? "";
-}
-
 const SUBSTITUTABLE_SUPPORTS = new Set([FillerRole.SupportAll, FillerRole.SupportFragile, FillerRole.StairStep, FillerRole.SupportWaterSidesCovered]);
 
-// Callers:
-// - src/lib/nbtExport.ts
-// - src/lib/placementWarnings.ts
-// - src/lib/shapeAnalysis.ts
-export function resolveShapeFiller(
-  part: ShapePart,
-  coord: number,
+type ShapeFiller = { role: FillerRole; blockName: string | null; constrainedBlock: string | null };
+
+// The filler that a cell with these roles places.
+// Whether the block it holds up is looked at depends on the roles and assignments alone, not on that block.
+function pickShapeFiller(
   roles: readonly FillerRole[],
   options: ColorBlockSelections,
   assignments: Map<FillerRole, string>,
-): { role: FillerRole; blockName: string | null; constrainedBlock: string | null } | null {
+  getSupported: () => string | null,
+): ShapeFiller | null {
   // Looked up at most once: what a support here holds up.
   let above: string | null | undefined;
-  const supported = () => above === undefined ? above = getSupportedBlockAbove(part, coord, options, assignments) : above;
+  const supported = () => above === undefined ? above = getSupported() : above;
   let role: FillerRole | undefined;
   let blockName: string | null = null;
   // First placed assignment wins. If none place a block, retain the first unfilled requirement.
@@ -112,6 +94,18 @@ export function resolveShapeFiller(
     }
   }
   return { role, blockName, constrainedBlock };
+}
+
+// Callers:
+// - src/lib/nbtExport.ts
+export function resolveShapeFiller(
+  part: ShapePart,
+  coord: number,
+  roles: readonly FillerRole[],
+  options: ColorBlockSelections,
+  assignments: Map<FillerRole, string>,
+): ShapeFiller | null {
+  return pickShapeFiller(roles, options, assignments, () => getSupportedBlockAbove(part, coord, options, assignments));
 }
 
 // Callers:
@@ -175,13 +169,89 @@ function getSupportedBlockAbove(
   const above = part.cells.get(coord + SHAPE_COORD_Z_SIZE);
   if (!above) return null;
   if (isShapeColorCell(above)) return resolveShapeColorBlockName(above, options, fillerAssignments);
+  return pickAssignedFillerName(above, fillerAssignments);
+}
+
+function pickAssignedFillerName(roles: readonly FillerRole[], fillerAssignments: Map<FillerRole, string>): string | null {
   // Assignment order also determines which filler wins during export.
   for (const role of fillerAssignments.keys()) {
-    if (!above.includes(role)) continue;
+    if (!roles.includes(role)) continue;
     const block = resolveAssignedFillerName(fillerAssignments, role);
     if (block) return block;
   }
   return null;
+}
+
+const ROLE_BITS = Object.fromEntries(Object.values(FillerRole).map((role, bit) => [role, 1 << bit])) as Record<FillerRole, number>;
+
+// Callers:
+// - src/lib/placementWarnings.ts
+// - src/lib/shapeAnalysis.ts
+//
+// The functions above, for every cell of a shape under one set of selections and assignments.
+// A shape has thousands of cells but few colors and few sets of roles, so each is resolved once.
+// Results are shared: read only.
+export function createShapeResolver(options: ColorBlockSelections, assignments: Map<FillerRole, string>) {
+  const colorNames = new Map<number, string | null>();
+  const roleNames = new Map<FillerRole, string | null>();
+  // By set of roles. A set whose filler depends on the block it holds up is resolved for each such block.
+  const assignedNames = new Map<number, string | null>();
+  const fillers = new Map<number, ShapeFiller | null>();
+  const fillersByHeld = new Map<number, Map<string | null, ShapeFiller | null>>();
+  const getMask = (roles: readonly FillerRole[]) => {
+    let mask = 0;
+    for (let i = 0; i < roles.length; ++i) mask |= ROLE_BITS[roles[i]];
+    return mask;
+  };
+  // resolveShapeColorBlockName()
+  const color = (cell: ShapeColorRef): string | null => {
+    const role = cell.fillerRole;
+    if (role) {
+      let name = roleNames.get(role);
+      if (name === undefined) roleNames.set(role, name = resolveAssignedFillerName(assignments, role));
+      return name;
+    }
+    const key = cell.id * 2 + +cell.isCustom;
+    let name = colorNames.get(key);
+    if (name === undefined) colorNames.set(key, name = resolveShapeColorBlockName(cell, options));
+    return name;
+  };
+  // The block that a support at this position holds up.
+  const held = (part: ShapePart, coord: number): string | null => {
+    const above = part.cells.get(coord + SHAPE_COORD_Z_SIZE);
+    if (!above) return null;
+    if (isShapeColorCell(above)) return color(above);
+    const mask = getMask(above);
+    let name = assignedNames.get(mask);
+    if (name === undefined) assignedNames.set(mask, name = pickAssignedFillerName(above, assignments));
+    return name;
+  };
+  // resolveShapeFiller()
+  const filler = (part: ShapePart, coord: number, roles: readonly FillerRole[]): ShapeFiller | null => {
+    const mask = getMask(roles);
+    const byHeld = fillersByHeld.get(mask);
+    if (byHeld) {
+      const above = held(part, coord);
+      let found = byHeld.get(above);
+      if (found === undefined) byHeld.set(above, found = pickShapeFiller(roles, options, assignments, () => above));
+      return found;
+    }
+    let found = fillers.get(mask);
+    if (found !== undefined) return found;
+    let above: string | null | undefined;
+    found = pickShapeFiller(roles, options, assignments, () => above = held(part, coord));
+    if (above === undefined) fillers.set(mask, found);
+    else fillersByHeld.set(mask, new Map([[above, found]]));
+    return found;
+  };
+  // The actual export of a cell, including omitted floors, optional supports and soil overrides.
+  const exported = (part: ShapePart, coord: number, cell: ShapeCell, assumeFloor: boolean): string => {
+    if (isShapeColorCell(cell)) return color(cell) ?? "";
+    const [x, y, z] = parseShapeCoordKey(coord);
+    if (!isWithinShapeBounds({ x, y, z }, part.bounds, assumeFloor ? part.supportFloorYs : NO_SUPPORT_FLOORS)) return "";
+    return filler(part, coord, cell)?.blockName ?? "";
+  };
+  return { color, held, filler, exported };
 }
 
 // Callers:
@@ -201,19 +271,4 @@ export function isWithinShapeBounds(
   if (candidate.z < bounds.minZ || candidate.z > bounds.maxZ) return false;
   if (supportFloorYs.has(candidate.y)) return false;
   return true;
-}
-
-// Callers:
-// - src/lib/shapeAnalysis.ts
-export function shouldIncludeFragileSupportCell(
-  part: ShapePart,
-  coord: number,
-  roles: readonly FillerRole[],
-  activeRole: FillerRole | null,
-  options: ColorBlockSelections,
-  fillerAssignments: Map<FillerRole, string>,
-): boolean {
-  if (activeRole !== FillerRole.SupportFragile || !roles.includes(FillerRole.SupportFragile)) return true;
-  const blockId = getSupportedBlockAbove(part, coord, options, fillerAssignments);
-  return !!blockId && isFragileBlock(blockId);
 }

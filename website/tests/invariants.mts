@@ -35,7 +35,7 @@ import { enCatalog } from "@/data/i18n/en";
 import { esCatalog } from "@/data/i18n/es";
 import { normalizeBlockId, resolveExportBlockName, sanitizeUserBlockEntry, toDisplayName, type ColorBlockSelections } from "@/lib/blockId";
 import { MUSHROOM_LIGHT_SUPPORTS } from "@/data/blockEnvironment";
-import { parseShapeCoordKey, resolveShapeBlockName, toShapeCoordKey } from "@/lib/shapeModel";
+import { createShapeResolver, parseShapeCoordKey, toShapeCoordKey } from "@/lib/shapeModel";
 import { Shade, type ColorGrid, type ShadedColorRef } from "@/types/color";
 import { ShapePartType, type GeneratedShape, type ShapeCell } from "@/types/shape";
 import { SupportMode } from "@/types/ui";
@@ -319,9 +319,9 @@ async function assertSharedSupportMaterialCounts(): Promise<void> {
     }
     const part = buildTestShape(cells).parts[0];
     const warningBlocks: Record<string, number> = {};
-    for (const coord of part.cells.keys()) {
-      const resolved = resolveShapeBlockName(part, coord, { selectedBlocks, selectedBlocksCustom: {}, customColors: [] },
-        buildFillerAssignmentMap(fillerAssignments), false);
+    const resolver = createShapeResolver({ selectedBlocks, selectedBlocksCustom: {}, customColors: [] }, buildFillerAssignmentMap(fillerAssignments));
+    for (const [coord, cell] of part.cells) {
+      const resolved = resolver.exported(part, coord, cell, false);
       if (!resolved) continue;
       const id = normalizeBlockId(resolved);
       warningBlocks[id] = (warningBlocks[id] ?? 0) + 1;
@@ -2412,7 +2412,9 @@ async function assertEnvironmentalSupport(): Promise<void> {
       const selections = { ...coralSelections, autoPickSupports };
       const expected = autoPickSupports && !isCoralSupportValid(block) ? DEFAULT_CORAL_SUPPORT_BLOCK : block;
       const placed = expected && expected !== "air";
-      const resolved = resolveShapeBlockName(coral.parts[0], toShapeCoordKey(0, 0, 0), selections, buildFillerAssignmentMap(assignments), false);
+      const coralCoord = toShapeCoordKey(0, 0, 0);
+      const resolved = createShapeResolver(selections, buildFillerAssignmentMap(assignments))
+        .exported(coral.parts[0], coralCoord, coral.parts[0].cells.get(coralCoord)!, false);
       assert.equal(resolved, placed ? `minecraft:${expected}` : "");
       assert.equal(getEnvironmentalWarnings([coral], selections, assignments, false).dryCoral, !isCoralSupportValid(expected));
       assert(getEnvironmentalWarnings([coral], selections, assignments, true).dryCoral, "Auto-pick must not replace assumed platforms");

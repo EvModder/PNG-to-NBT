@@ -22,6 +22,7 @@
  * - src/lib/tileGeometry.ts
  */
 import { TRANSPARENCY_BASE_INDEX, WATER_BASE_INDEX } from "../data/mapColors";
+import { isFragileBlock } from "@/data/blockFragility";
 import { DEFAULT_MINECRAFT_VERSION } from "@/data/defaultSettings";
 import { MINECRAFT_VERSIONS } from "@/data/minecraftVersions";
 import { getBlockSupport } from "./blockSupport";
@@ -34,15 +35,13 @@ import { getColorRefKey } from "./colorRefs";
 import { ShapePartType, type GeneratedShape, type ShapePart } from "@/types/shape";
 import { forEachSuppressClearanceCell, getSuppressClearancePlan } from "./suppressClearance";
 import {
-  resolveShapeColorBlockName,
-  resolveShapeFiller,
+  createShapeResolver,
   isShapeColorCell,
   isShapeFillerCell,
   isWithinShapeBounds,
   NO_SUPPORT_FLOORS,
   parseShapeCoordKey,
   toShapeCoordKey,
-  shouldIncludeFragileSupportCell,
 } from "./shapeModel";
 
 interface FillerNeedStats {
@@ -177,7 +176,7 @@ export function analyzeScaffoldingSupport(
   const result = { roles: new Set<FillerRole>(), colors: new Map<ShapePart, Set<number>>() };
   if (![...assignments.map(({ block }) => block), ...Object.values(selections.selectedBlocks),
     ...Object.values(selections.selectedBlocksCustom)].some(block => normalizeBlockId(block) === "scaffolding")) return result;
-  const fillers = buildFillerAssignmentMap(assignments);
+  const resolver = createShapeResolver(selections, buildFillerAssignmentMap(assignments));
   const dataVersion = MINECRAFT_VERSIONS[selections.minecraftVersion ?? DEFAULT_MINECRAFT_VERSION].dataVersion;
   for (const shape of shapes) for (const part of shape.parts) {
     const resolved = new Map<number, { blockName: string; role?: FillerRole } | null>();
@@ -187,12 +186,12 @@ export function analyzeScaffoldingSupport(
       const cell = part.cells.get(coord);
       let value: { blockName: string; role?: FillerRole } | null = null;
       if (cell && isShapeColorCell(cell)) {
-        const blockName = resolveShapeColorBlockName(cell, selections, fillers);
+        const blockName = resolver.color(cell);
         if (blockName) value = { blockName, role: cell.fillerRole };
       } else if (cell) {
         const [x, y, z] = parseShapeCoordKey(coord);
         if (isWithinShapeBounds({ x, y, z }, part.bounds, floors)) {
-          const filler = resolveShapeFiller(part, coord, cell, selections, fillers);
+          const filler = resolver.filler(part, coord, cell);
           if (filler?.blockName) value = { blockName: filler.blockName, role: filler.role };
         }
       }
@@ -217,11 +216,52 @@ export function analyzeScaffoldingSupport(
   return result;
 }
 
+// What the cells of a shape place under one set of options. A shape has few distinct blocks, so each is worked out once.
+function createMaterialResolver(options: MaterialAnalysisOptions) {
+  const fillerAssignments = buildFillerAssignmentMap(options.fillerAssignments);
+  const resolver = createShapeResolver(options, fillerAssignments);
+  const blockIds = new Map<string, { blockId: string; fragile: boolean }>();
+  const getBlock = (blockName: string) => {
+    let block = blockIds.get(blockName);
+    if (!block) blockIds.set(blockName, block = { blockId: normalizeBlockId(blockName), fragile: isFragileBlock(blockName) });
+    return block;
+  };
+  type Filler = NonNullable<ReturnType<typeof resolver.filler>>;
+  const fillerUses = new Map<Filler, { blockId: string | null; assignedRole: FillerRole | undefined; countsRole: boolean }>();
+  return {
+    ...resolver,
+    getBlock,
+    // A fragile-only support is needed under a fragile block.
+    holdsFragile(part: ShapePart, coord: number) {
+      const held = resolver.held(part, coord);
+      return !!held && getBlock(held).fragile;
+    },
+    getFillerUse(resolved: Filler) {
+      let use = fillerUses.get(resolved);
+      if (!use) {
+        const { role, blockName: fillerName } = resolved;
+        // A substituted substrate is inventory, but is not the material named in the toolbar.
+        const assignedRole = options.autoPickSupports && fillerName && (resolved.constrainedBlock || role === FillerRole.CoralSupport)
+          && normalizeBlockId(fillerName) !== normalizeBlockId(fillerAssignments.get(role) ?? "") ? undefined : role;
+        fillerUses.set(resolved, use = {
+          blockId: fillerName ? normalizeBlockId(fillerName) : null,
+          assignedRole,
+          countsRole: !!assignedRole && (
+            (assignedRole !== FillerRole.SupportWaterSides && assignedRole !== FillerRole.SupportWaterSidesCovered) ||
+            !!resolveAssignedFillerName(fillerAssignments, assignedRole)
+          ),
+        });
+      }
+      return use;
+    },
+  };
+}
+
 // Retained blocks are counted during replay; collecting them skips unused per-part totals.
 function analyzePartMaterialNeeds(
   colorGrid: ColorGrid,
   part: ShapePart,
-  fillerAssignments: Map<FillerRole, string>,
+  resolver: ReturnType<typeof createMaterialResolver>,
   options: MaterialAnalysisOptions,
   applyColumnRange: boolean,
   supportFloorYs: ReadonlySet<number>,
@@ -234,7 +274,6 @@ function analyzePartMaterialNeeds(
   const fillerRoleCounts = new Map<FillerRole, number>();
   const countedVisibleWaterColumns = new Set<number>();
   const countedRealWaterColumns = new Set<number>();
-  const colorBlockNames = new Map<number, string | null>();
   const supportNeeds = emptySupportNeeds();
   for (const [coord, cell] of part.cells) {
     const [x, y, z] = parseShapeCoordKey(coord);
@@ -259,9 +298,9 @@ function analyzePartMaterialNeeds(
       }
 
       if (cell.fillerRole) {
-        const blockName = resolveShapeColorBlockName(cell, options, fillerAssignments);
+        const blockName = resolver.color(cell);
         if (blockName) {
-          const blockId = normalizeBlockId(blockName);
+          const { blockId } = resolver.getBlock(blockName);
           if (!materials) {
             addRoleCount(fillerRoleCounts, cell.fillerRole);
             addCount(blockCounts, blockId);
@@ -275,12 +314,9 @@ function analyzePartMaterialNeeds(
       }
 
       const colorKey = getColorRefKey(cell);
-      let blockName = colorBlockNames.get(colorKey);
-      if (blockName === undefined) {
-        const resolved = resolveShapeColorBlockName(cell, options);
-        blockName = resolved ? normalizeBlockId(resolved) : null;
-        colorBlockNames.set(colorKey, blockName);
-      }
+      const exportName = resolver.color(cell);
+      if (!exportName) continue;
+      const blockName = resolver.getBlock(exportName).blockId;
       if (!blockName) continue;
       if (materials) {
         const visibleKey = getVisibleColorShadeKey(colorGrid, x, z);
@@ -302,29 +338,17 @@ function analyzePartMaterialNeeds(
     // Demand is independent of the selected support mode/block.
     // Keep floor demand separate: explicit Flat supports override assumed floors for export, not eligibility.
     if (cell.includes(FillerRole.CoralSupport) || cell.includes(FillerRole.SupportRetained) || (cell.includes(FillerRole.SupportFragile)
-      && shouldIncludeFragileSupportCell(part, coord, cell, FillerRole.SupportFragile, options, fillerAssignments))) {
+      && resolver.holdsFragile(part, coord))) {
       if (part.supportFloorYs.has(y)) ++supportNeeds.atFloor;
       else ++supportNeeds.aboveFloor;
     }
     if (supportFloorYs.has(y)) continue;
-    const resolved = resolveShapeFiller(part, coord, cell, options, fillerAssignments);
+    const resolved = resolver.filler(part, coord, cell);
     if (!resolved) continue;
     if (resolved.constrainedBlock) supportNeeds.constrainedBlocks.add(resolved.constrainedBlock);
-    const { role, blockName: fillerName } = resolved;
-    // A substituted substrate is inventory, but is not the material named in the toolbar.
-    const assignedRole = options.autoPickSupports && fillerName && (resolved.constrainedBlock || role === FillerRole.CoralSupport)
-      && normalizeBlockId(fillerName) !== normalizeBlockId(fillerAssignments.get(role) ?? "") ? undefined : role;
-    if (
-      !materials && assignedRole &&
-      (
-        (assignedRole !== FillerRole.SupportWaterSides && assignedRole !== FillerRole.SupportWaterSidesCovered) ||
-        !!resolveAssignedFillerName(fillerAssignments, assignedRole)
-      )
-    ) {
-      addRoleCount(fillerRoleCounts, assignedRole);
-    }
-    if (!fillerName) continue;
-    const blockId = normalizeBlockId(fillerName);
+    const { blockId, assignedRole, countsRole } = resolver.getFillerUse(resolved);
+    if (!materials && countsRole) addRoleCount(fillerRoleCounts, assignedRole!);
+    if (blockId === null) continue;
     if (!materials) addCount(blockCounts, blockId);
     materials?.set(materialCoord, { blockName: blockId, role: assignedRole ?? undefined });
   }
@@ -361,12 +385,12 @@ function prepareRetainedMaterials(
     cached.options.fillerAssignments === options.fillerAssignments &&
     cached.options.applySupportFloorYs === options.applySupportFloorYs) return cached.prepared;
   const plan = getSuppressClearancePlan(shape)!;
-  const fillerAssignments = buildFillerAssignmentMap(options.fillerAssignments);
+  const resolver = createMaterialResolver(options);
   let maxHeight = 0;
   const supportNeeds: SupportNeeds[] = [];
   const parts = shape.parts.map((part, index) => {
     const materials = new Map<number, RetainedMaterial>();
-    const stats = analyzePartMaterialNeeds(colorGrid, part, fillerAssignments, options, false,
+    const stats = analyzePartMaterialNeeds(colorGrid, part, resolver, options, false,
       options.applySupportFloorYs ? part.supportFloorYs : NO_SUPPORT_FLOORS, materials, plan[index].floor);
     supportNeeds.push(stats.supportNeeds);
     if (plan[index].columns.size) {
@@ -471,18 +495,19 @@ function analyzeRetainedMaterialNeeds(
 // - src/lib/shapeAnalysisCache.ts
 // - src/lib/tileGeometry.ts
 export function analyzeFillerNeeds(shape: GeneratedShape): FillerNeedStats {
-  const roleCounts = new Map<FillerRole, number>();
+  // Listed in the order the roles are first met.
+  const counts: Partial<Record<FillerRole, number>> = {};
 
   for (const part of shape.parts) {
-    for (const [, cell] of part.cells) {
+    for (const cell of part.cells.values()) {
       // Reused color cells still depend on their support/shade assignment.
       if (isShapeColorCell(cell)) {
-        if (cell.fillerRole) addRoleCount(roleCounts, cell.fillerRole);
-      } else for (const role of cell) addRoleCount(roleCounts, role);
+        if (cell.fillerRole) counts[cell.fillerRole] = (counts[cell.fillerRole] ?? 0) + 1;
+      } else for (let i = 0; i < cell.length; ++i) counts[cell[i]] = (counts[cell[i]] ?? 0) + 1;
     }
   }
 
-  return { roleCounts };
+  return { roleCounts: new Map(Object.entries(counts) as [FillerRole, number][]) };
 }
 
 // Callers:
@@ -618,7 +643,7 @@ export function analyzeMaterialNeeds(
   if (options.keepSuppressExtras && shape.partType === ShapePartType.SuppressStepPhases && shape.suppressStepLayout) {
     return analyzeRetainedMaterialNeeds(colorGrid, shape, options);
   }
-  const fillerAssignments = buildFillerAssignmentMap(options.fillerAssignments);
+  const resolver = createMaterialResolver(options);
   const supportNeeds = emptySupportNeeds();
   if (shape.partType === ShapePartType.SuppressStepPhases) {
     const [start, end] = options.phaseRange ?? [0, shape.parts.length - 1];
@@ -633,7 +658,7 @@ export function analyzeMaterialNeeds(
       const step = analyzePartMaterialNeeds(
         colorGrid,
         part,
-        fillerAssignments,
+        resolver,
         options,
         false,
         supportFloorYs,
@@ -664,7 +689,7 @@ export function analyzeMaterialNeeds(
     const stats = analyzePartMaterialNeeds(
       colorGrid,
       part,
-      fillerAssignments,
+      resolver,
       options,
       true,
       supportFloorYs,

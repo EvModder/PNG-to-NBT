@@ -12,16 +12,16 @@
 import { FRAGILE_SUPPORT_RULES, isFragileBlock, isFallingBlock } from "@/data/blockFragility";
 import { BASE_COLORS, WATER_BASE_INDEX } from "@/data/mapColors";
 import { getLightEmission, isFlammable, isLightTransparent, MELT_LIGHT, MUSHROOM_LIGHT_SUPPORTS } from "@/data/blockEnvironment";
-import { DEFAULT_MINECRAFT_VERSION } from "@/data/defaultSettings";
+import { DEFAULT_CORAL_SUPPORT_BLOCK, DEFAULT_MINECRAFT_VERSION, DEFAULT_SUPPORT_FILLER_BLOCK } from "@/data/defaultSettings";
 import { MINECRAFT_VERSIONS } from "@/data/minecraftVersions";
 import { resolveAssignedColorBlock, type ColorBlockSelections } from "./blockId";
 import { environmentalRole, isGrowthCoverValid } from "./environmentalSupport";
 import { buildFillerAssignmentMap, isCoralSupportValid } from "./fillerRules";
 import { analyzeScaffoldingSupport } from "./shapeAnalysis";
 import { canSupportBlock, getBlockSupport } from "./blockSupport";
-import { isShapeColorCell, parseShapeCoordKey, resolveShapeBlockName, resolveShapeColorBlockName, resolveShapeFiller, toShapeCoordKey } from "./shapeModel";
+import { createShapeResolver, isShapeColorCell, parseShapeCoordKey, resolveShapeColorBlockName, toShapeCoordKey } from "./shapeModel";
 import { BuildMode, FillerRole, type FillerAssignment } from "@/types/conversion";
-import type { GeneratedShape, ShapeColorRef, ShapePart } from "@/types/shape";
+import type { GeneratedShape, ShapeCell, ShapeColorRef, ShapePart } from "@/types/shape";
 
 // Display order. true: error (red); false: reminder (yellow).
 const SUPPORT_KINDS = {
@@ -48,14 +48,21 @@ const FACING: Record<string, number[]> = {
   north: [0, 0, -1], south: [0, 0, 1], east: [1, 0, 0], west: [-1, 0, 0], up: [0, 1, 0], down: [0, -1, 0],
 };
 
-function describeBlock(block: string, dataVersion: number) {
+function describeBlock(block: string, dataVersion: number, index: number) {
   const support = getBlockSupport(block, dataVersion);
   const { id, props } = support;
   const sturdy = support.full;
   const falling = isFallingBlock(id), fragile = isFragileBlock(id);
   const role = environmentalRole(id);
   const growth = role === FillerRole.GrowthCover && id !== "twisting_vines", coral = role === FillerRole.CoralSupport;
-  return { name: block.replace(/^minecraft:/, ""), id, props, sturdy, outline: support.outline,
+  const multiface = ["resin_clump", "glow_lichen", "sculk_vein"].includes(id);
+  const crystal = id.includes("amethyst") || id === "ice_crystal";
+  return { index, name: block.replace(/^minecraft:/, ""), id, props, sturdy, outline: support.outline, multiface,
+    // Offset to the anchoring block; undefined where no single anchor is checked.
+    anchor: multiface || id === "bell" && (props.get("attachment") ?? "floor") !== "floor" ? undefined
+      : props.get("hanging") === "true" || props.get("face") === "ceiling" || props.get("vertical_direction") === "down" ? FACING.up
+      : props.get("face") === "wall" || crystal && (props.get("facing") ?? "up") !== "up" ? FACING[props.get("facing") ?? "north"]?.map(v => -v)
+      : FACING.down,
     falling, fragile, light: getLightEmission(id, props), growth, coral, cover: isGrowthCoverValid(block), wet: isCoralSupportValid(block),
     // Which per-placement checks apply; anything else is skipped without looking at neighbors.
     support: falling || fragile || id === "shelf_mushroom",
@@ -165,17 +172,18 @@ function hasWaterBelowFloor(part: ShapePart): boolean {
 
 // Geometry is immutable: list each part's distinct colors once, so palette edits
 // that touch no checked block skip the per-placement scan.
-const shapePalettes = new WeakMap<GeneratedShape, { colors: ShapeColorRef[]; fillers: boolean }[]>();
+const shapePalettes = new WeakMap<GeneratedShape, { colors: ShapeColorRef[]; fillers: boolean; water: boolean }[]>();
 function getShapePalettes(shape: GeneratedShape) {
   let palettes = shapePalettes.get(shape);
   if (!palettes) shapePalettes.set(shape, palettes = shape.parts.map(part => {
     const colors = new Map<number, ShapeColorRef>();
-    let fillers = false;
+    let fillers = false, water = false;
     for (const cell of part.cells.values()) {
-      if (isShapeColorCell(cell) && !cell.fillerRole) colors.set(cell.id * 2 + +cell.isCustom, cell);
-      else fillers = true;
+      if (!isShapeColorCell(cell) || cell.fillerRole) fillers = true;
+      else if (!colors.has(cell.id * 2 + +cell.isCustom)) colors.set(cell.id * 2 + +cell.isCustom, cell);
+      if (isShapeColorCell(cell) && !cell.isCustom && cell.id === WATER_BASE_INDEX) water = true;
     }
-    return { colors: [...colors.values()], fillers };
+    return { colors: [...colors.values()], fillers, water };
   }));
   return palettes;
 }
@@ -241,8 +249,11 @@ function analyzePlacementWarnings(
   shape: GeneratedShape, selections: ColorBlockSelections, assignments: readonly FillerAssignment[],
   assumeFloor: boolean, crubTech: boolean, flat: boolean,
 ): Warning[] {
-  const flatPlatform = flat && assumeFloor && shape.parts.every(part => part.supportFloorYs.size === 1
-    && part.bounds.maxY <= Math.min(...part.supportFloorYs) + 1 && !hasWaterBelowFloor(part));
+  const palettes = getShapePalettes(shape);
+  // Only a part with water is searched for water below its floor.
+  const waterBelow = (index: number) => palettes[index].water && hasWaterBelowFloor(shape.parts[index]);
+  const flatPlatform = flat && assumeFloor && shape.parts.every((part, index) => part.supportFloorYs.size === 1
+    && part.bounds.maxY <= Math.min(...part.supportFloorYs) + 1 && !waterBelow(index));
   const issues = Object.fromEntries(KIND_ORDER.map(kind => [kind, new Set<string>()])) as Record<Kind, Set<string>>;
   const invalidSupports = new Map<string, Set<string>>();
   let missingPlacements = 0, spreadable = 0;
@@ -252,16 +263,26 @@ function analyzePlacementWarnings(
     invalidSupports.get(support)!.add(block);
   };
   const fillers = buildFillerAssignmentMap(assignments);
-  const withAutoSupports = { ...selections, autoPickSupports: true };
+  // A shape has few distinct blocks: each is resolved and described once, and each pair is tried once as a support.
+  const resolver = createShapeResolver(selections, fillers);
+  let autoSupports: ReturnType<typeof createShapeResolver> | undefined;
   const dataVersion = MINECRAFT_VERSIONS[selections.minecraftVersion ?? DEFAULT_MINECRAFT_VERSION].dataVersion;
-  const descriptions = new Map<string, ReturnType<typeof describeBlock>>();
+  type Block = ReturnType<typeof describeBlock>;
+  const descriptions = new Map<string, Block>();
   const describe = (block: string) => {
-    if (!descriptions.has(block)) descriptions.set(block, describeBlock(block, dataVersion));
-    return descriptions.get(block)!;
+    let description = descriptions.get(block);
+    if (!description) descriptions.set(block, description = describeBlock(block, dataVersion, descriptions.size));
+    return description;
+  };
+  const supports = new Map<number, boolean>();
+  const canSupport = (support: Block, block: Block) => {
+    const pair = support.index * 65536 + block.index;
+    let can = supports.get(pair);
+    if (can === undefined) supports.set(pair, can = canSupportBlock(support.name, block.name, dataVersion));
+    return can;
   };
   // Blocks each part can place.
   // Fillers resolve per position, so any filler cell admits every assignment and the substrate a fragile block substitutes below itself.
-  const palettes = getShapePalettes(shape);
   const partBlocks = palettes.map(({ colors, fillers: hasFillers }) => {
     const placed = [...colors.map(color => resolveShapeColorBlockName(color, selections, fillers) ?? ""),
       ...(hasFillers ? assignments.map(({ block }) => block) : [])].map(describe);
@@ -286,28 +307,32 @@ function analyzePlacementWarnings(
       || (block.id === "tnt" ? hasIgniter : block.id === "fire" || block.id === "lava" ? fuels.size > 0 || hasTnt
         : block.id === "grass_block" || block.id === "mycelium" ? dirtPending : block.world);
     if (!blocks.some(block => block.id in MELT_LIGHT || checked(block))) continue;
+    // Supports and shade fillers are half of a tile's cells.
+    // They are passed over, unresolved, where no block that a filler cell can place is ever looked at:
+    // an assignment, a substituted substrate or a default.
+    const scanFillers = [...blocks.slice(palettes[index].colors.length), describe(DEFAULT_SUPPORT_FILLER_BLOCK), describe(DEFAULT_CORAL_SUPPORT_BLOCK)]
+      .some(block => block.id in MELT_LIGHT || block.light >= MELT_LIGHT.ice || block.support || block.world
+        || block.id === "grass_block" || block.id === "mycelium");
     const bottomFloor = Math.min(...part.supportFloorYs);
-    const waterBelowFloor = assumeFloor && hasWaterBelowFloor(part);
+    const waterBelowFloor = assumeFloor && waterBelow(index);
     // Only the lowest platform can use arbitrary opaque substrates.
     // Upper platforms and platforms over water need transparent blocks; glass models their support face.
     const transparentFloor = (y: number) => assumeFloor && part.supportFloorYs.has(y) && (y !== bottomFloor || waterBelowFloor);
     // Per-part only: neighboring phases are not simultaneously built at their exported Y positions.
-    const resolved = new Map<number, ReturnType<typeof describeBlock>>();
+    const blockOf = (coord: number, cell: ShapeCell | undefined, y: number) =>
+      describe((cell && resolver.exported(part, coord, cell, assumeFloor)) || (transparentFloor(y) ? "glass" : ""));
     const at = (x: number, y: number, z: number) => {
       const coord = toShapeCoordKey(x, y, z);
-      if (!part.cells.has(coord)) return describe(transparentFloor(y) ? "glass" : "");
-      if (!resolved.has(coord)) resolved.set(coord, describe(resolveShapeBlockName(part, coord, selections, fillers, assumeFloor)
-        || (transparentFloor(y) ? "glass" : "")));
-      return resolved.get(coord)!;
+      return blockOf(coord, part.cells.get(coord), y);
     };
     const cold: [number, number, number, Cold][] = [];
     const lights: [number, number, number, number, string][] = [];
-    for (const coord of part.cells.keys()) {
+    for (const [coord, cell] of part.cells) {
+      if (!scanFillers && !isShapeColorCell(cell)) continue;
       const [x, y, z] = parseShapeCoordKey(coord);
-      const block = at(x, y, z);
+      const block = blockOf(coord, cell, y);
       const { id, props } = block;
       if (!id) continue;
-      const cell = part.cells.get(coord)!;
       const waterColor = isShapeColorCell(cell) && !cell.isCustom && cell.id === WATER_BASE_INDEX;
       if ((id === "ice" && !waterColor) || id === "snow") {
         cold.push([x, y, z, id]);
@@ -324,9 +349,10 @@ function analyzePlacementWarnings(
           const cellBelow = part.cells.get(belowCoord);
           const rolesBelow = cellBelow && !isShapeColorCell(cellBelow) ? cellBelow : undefined;
           if (!selections.autoPickSupports && !crubTech && !floorBelow && rolesBelow) {
-            const fixed = resolveShapeFiller(part, belowCoord, rolesBelow, withAutoSupports, fillers);
+            autoSupports ??= createShapeResolver({ ...selections, autoPickSupports: true }, fillers);
+            const fixed = autoSupports.filler(part, belowCoord, rolesBelow);
             if (fixed?.constrainedBlock === id && fixed.blockName && describe(fixed.blockName).name !== below.name
-              && canSupportBlock(fixed.blockName, block.name, dataVersion)) {
+              && canSupport(describe(fixed.blockName), block)) {
               issues.autoSupport.add(block.name);
               return;
             }
@@ -346,13 +372,7 @@ function analyzePlacementWarnings(
           } else issues[fallback].add(id);
         };
         if (id === "scaffolding" && unstableScaffoldColors?.has(coord)) unsupportedBelow("scaffoldConnection");
-        const multiface = ["resin_clump", "glow_lichen", "sculk_vein"].includes(id);
-        const crystal = id.includes("amethyst") || id === "ice_crystal";
-        // Offset to the anchoring block; undefined where no single anchor is checked.
-        const anchor = multiface || id === "bell" && (props.get("attachment") ?? "floor") !== "floor" ? undefined
-          : props.get("hanging") === "true" || props.get("face") === "ceiling" || props.get("vertical_direction") === "down" ? FACING.up
-          : props.get("face") === "wall" || crystal && (props.get("facing") ?? "up") !== "up" ? FACING[props.get("facing") ?? "north"]?.map(v => -v)
-          : FACING.down;
+        const { multiface, anchor } = block;
         const attached = (dx: number, dy: number, dz: number) => {
           const neighbor = at(x + dx, y + dy, z + dz);
           // Multiface attachment uses the outline face, not the collision or sturdy face.
@@ -373,10 +393,10 @@ function analyzePlacementWarnings(
         if (block.fragile && !block.falling && id !== "scaffolding" && !platform && anchor === FACING.down
           // A transparent platform may still be waterlogged; plain glass is only a face proxy.
           && !(id === "lily_pad" && transparentFloor(y - 1))
-          && !canSupportBlock(below.name, block.name, dataVersion)) {
+          && !canSupport(below, block)) {
           unsupportedBelow();
         }
-        if (block.falling && !platform && !canSupportBlock(below.name, block.name, dataVersion)) unsupportedBelow("falling");
+        if (block.falling && !platform && !canSupport(below, block)) unsupportedBelow("falling");
         if (id === "shelf_mushroom") {
           const [dx, , dz] = FACING[props.get("facing") ?? "north"] ?? FACING.north;
           if (!attached(-dx, 0, -dz)) issues.shelfSupport.add(id);
@@ -402,7 +422,10 @@ function analyzePlacementWarnings(
         if (fuel === "tnt") issues.tntIgnition.add(id);
         else if (fuels.delete(fuel)) issues.fireSpread.add(fuel);
       });
-      const exported = (dy: number) => describe(resolveShapeBlockName(part, toShapeCoordKey(x, y + dy, z), selections, fillers, assumeFloor));
+      const exported = (dy: number) => {
+        const other = toShapeCoordKey(x, y + dy, z), otherCell = part.cells.get(other);
+        return describe(otherCell ? resolver.exported(part, other, otherCell, assumeFloor) : "");
+      };
       // Covers go on color blocks only; a sapling used as a filler is left to the user.
       if (block.growth && isShapeColorCell(cell) && !cell.fillerRole) {
         growth = true;
@@ -431,7 +454,7 @@ function analyzePlacementWarnings(
           const coordBelow = toShapeCoordKey(x, y - 1, z);
           const cell = part.cells.get(coordBelow);
           editableMushroomBases = !(assumeFloor && part.supportFloorYs.has(y - 1)) && !!cell && !isShapeColorCell(cell)
-            && resolveShapeFiller(part, coordBelow, cell, selections, fillers)?.constrainedBlock === id;
+            && resolver.filler(part, coordBelow, cell)?.constrainedBlock === id;
         }
       }
       // MushroomBlock: spreads unless 5 of its type, itself included, are within x/z +/-4 and y +/-1.
