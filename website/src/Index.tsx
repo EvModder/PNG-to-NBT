@@ -1920,11 +1920,12 @@ const Index = () => {
         !hasCurrentTileGeometryAnalysis
       )
     );
-  const enableStepsSupportOption = !buildModeUsesLayerGap(effectiveBuildMode) && (
-    !imageData || supportModeVisibilityPending || tileAnalyses.some(tile =>
-      !!tile.supportShape && hasStairStepSupport(tile.supportShape, effectiveApplySupportFloorYs),
-    )
+  // A level image has no step to find, and every cell of every tile is searched for one.
+  const hasStairSteps = useMemo(
+    () => tileAnalyses.some(tile => !!tile.supportShape && hasStairStepSupport(tile.supportShape, effectiveApplySupportFloorYs)),
+    [tileAnalyses, effectiveApplySupportFloorYs],
   );
+  const enableStepsSupportOption = !buildModeUsesLayerGap(effectiveBuildMode) && (!imageData || supportModeVisibilityPending || hasStairSteps);
   const enableFragileSupportOption = useMemo(() => {
     if (crubTechControlsActive2LayerSettings) return false;
     const hasFragileMappedBlock = (block: string) => !!block && isFragileBlock(normalizeBlockId(block));
