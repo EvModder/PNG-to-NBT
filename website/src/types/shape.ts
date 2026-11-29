@@ -67,6 +67,7 @@ export interface GeneratedShape {
 // Callers:
 // - src/lib/shapeGeneration.ts
 // - src/lib/shapeModel.ts
+// Equal cells of a part are one object: a shape's cells are never changed once it is built.
 export type ShapeCell = ShapeColorRef | FillerRole[];
 
 // Callers:

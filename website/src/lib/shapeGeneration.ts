@@ -686,6 +686,16 @@ function finalizeShapePart(part: RawShapePart): ShapePart {
       if (!existing.includes(role)) existing.push(role);
     }
   }
+  // Once no more roles are added, equal sets of roles share one array, as the colors do: a tile has thousands of filler
+  // cells and a dozen distinct sets, and an array for each is half of what the tile takes to hold and to copy.
+  const roleCells = new Map<string, FillerRole[]>();
+  for (const [key, cell] of cells) {
+    if (!Array.isArray(cell)) continue;
+    const roles = cell.length === 1 ? cell[0] : cell.join();
+    const shared = roleCells.get(roles);
+    if (shared) cells.set(key, shared);
+    else roleCells.set(roles, cell);
+  }
   return {
     ...(part.suppressStepIndex === undefined ? {} : { suppressStepIndex: part.suppressStepIndex }),
     cells,
