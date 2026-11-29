@@ -374,9 +374,9 @@ export const enCatalog = {
       other: "{count} input colors have no preset-assigned block",
     } as PluralForms,
     northRowAlignmentInfo:
-      "Note: Align 128x128 color area to the map grid\nExpect 1 extra top north row (NBT is 128x129)",
+      "Align 128x128 color area to the map grid\nExpect 1 extra north row (NBT is 128x129)",
     iceConversionInfo:
-      "Note: Ice has been selected for water-color\nConvert it to water in-game for colors to be accurate",
+      "Ice has been selected for water-color\nRemember to convert it to water in-game",
     eyeblossomWarning: "Eyeblossom colors cycle day/night in Overworld",
     noFillerNorthRowLine: "North-row shading requires filler placements",
     noFillerSuppressLine: "Suppress-shading requires filler placements",

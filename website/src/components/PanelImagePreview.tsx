@@ -180,6 +180,7 @@ function WarningBanner({
   children,
 }: {
   text: string;
+  // notice: a reminder of work to do in the game, which nothing on the site resolves.
   tone: "error" | "warning" | "notice" | "muted";
   invalid?: boolean;
   warningHeadline?: boolean;
@@ -630,10 +631,7 @@ export function PanelImagePreview({
         onResolve={onResolveInvalidColors}
       />
       {imageValid && <>
-        {noFillerWarning && <WarningBanner text={noFillerWarning.text} tone={noFillerWarning.blocking ? "error" : "warning"} />}
-        {lateFillerWarning && <WarningBanner text={lateFillerWarning.text} tone="warning" invalid={lateFillerWarning.invalid} />}
-        {vsFillerWarning?.invalid && <WarningBanner text={vsFillerWarning.text} tone="warning" invalid warningHeadline />}
-        {waterSideSupportWarning && <WarningBanner text={waterSideSupportWarning.text} tone="warning" invalid={waterSideSupportWarning.invalid} />}
+        {/* Like the crop and color notices above, a substitution made for the user; the support choice shares its place. */}
         {autoPickSupports ? <WarningBanner text={messages.preview.autoSupportsEnabled} tone="warning">
           {" "}<button type="button" className="underline underline-offset-2 hover:text-foreground"
             onClick={() => setAutoPickSupports(false)}>{messages.preview.disableAutoSupports}</button>
@@ -642,6 +640,10 @@ export function PanelImagePreview({
           {!fragileSupportOverrideWarning.supports.length && <button type="button" className="block underline underline-offset-2 hover:text-foreground"
             onClick={() => setAutoPickSupports(true)}>{messages.preview.autoPickSupports}</button>}
         </WarningBanner>}
+        {noFillerWarning && <WarningBanner text={noFillerWarning.text} tone={noFillerWarning.blocking ? "error" : "warning"} />}
+        {lateFillerWarning && <WarningBanner text={lateFillerWarning.text} tone="warning" invalid={lateFillerWarning.invalid} />}
+        {vsFillerWarning?.invalid && <WarningBanner text={vsFillerWarning.text} tone="warning" invalid warningHeadline />}
+        {waterSideSupportWarning && <WarningBanner text={waterSideSupportWarning.text} tone="warning" invalid={waterSideSupportWarning.invalid} />}
         {placementWarnings.filter(w => !w.world).map(warning => <WarningBanner key={`${warning.text}|${warning.detail ?? ""}`} {...warning} tone="warning">
           {warning.suggestSupportModes && <> [{[SupportMode.Fragile, SupportMode.All].map((mode, i) => (
             <Fragment key={mode}>
@@ -658,10 +660,10 @@ export function PanelImagePreview({
         {placementWarnings.filter(w => w.world).map(warning => <WarningBanner key={warning.kind} {...warning} tone="warning"
           listedChoices={warning.canSelectPodzol ? ["podzol"] : undefined} onSelectSupport={onSelectSupport} />)}
         {suppressNorthSouthWarning && <WarningBanner text={suppressNorthSouthWarning} tone="warning" />}
-        {liftSupportWarning && <WarningBanner {...liftSupportWarning} tone="muted" />}
         {vsFillerWarning && !vsFillerWarning.invalid && <WarningBanner text={vsFillerWarning.text} tone="notice" />}
+        {canGenerate && imageHasWater && usesIceForWater && <WarningBanner text={messages.preview.iceConversionInfo} tone="notice" />}
+        {liftSupportWarning && <WarningBanner {...liftSupportWarning} tone="muted" />}
         {showNorthRowAlignmentInfo && <WarningBanner text={messages.preview.northRowAlignmentInfo} tone="muted" />}
-        {canGenerate && imageHasWater && usesIceForWater && <WarningBanner text={messages.preview.iceConversionInfo} tone="muted" />}
       </>}
 
       {showUsageInfo && (

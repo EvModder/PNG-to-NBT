@@ -367,9 +367,9 @@ export const esCatalog = {
       other: "{count} colores de entrada sin bloque asignado en la plantilla",
     } as PluralForms,
     northRowAlignmentInfo:
-      "Nota: Alinea el área de color 128x128 con la cuadrícula del mapa\nEspera 1 fila norte adicional arriba (el NBT es 128x129)",
+      "Alinea el área 128x128 con la cuadrícula\nEspera 1 fila norte extra (NBT de 128x129)",
     iceConversionInfo:
-      "Nota: Se ha seleccionado hielo para el color del agua\nConviértelo en agua dentro del juego para que los colores sean correctos",
+      "Se seleccionó hielo para el color del agua\nRecuerda convertirlo en agua en el juego",
     eyeblossomWarning: "Los colores de las flores de ojo alternan día/noche en el Overworld",
     noFillerNorthRowLine: "El sombreado de la fila norte requiere colocaciones de relleno",
     noFillerSuppressLine: "El sombreado de supresión requiere colocaciones de relleno",
