@@ -58,7 +58,7 @@ export const PRIMARY_SQUARE_ICON_BUTTON_CLASS =
 // Callers:
 // - src/components/ToolbarPresetSettings.tsx
 export const DESTRUCTIVE_SQUARE_ICON_BUTTON_CLASS =
-  `${SQUARE_ICON_BUTTON_BASE_CLASS} border-destructive text-destructive hover:bg-destructive/20`;
+  `${SQUARE_ICON_BUTTON_BASE_CLASS} border-destructive text-destructive enabled:hover:bg-destructive/20 disabled:opacity-40 disabled:cursor-not-allowed`;
 
 // Callers:
 // - src/components/ToolbarBuildSettings.tsx

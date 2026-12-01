@@ -85,17 +85,18 @@ export function ToolbarPresetSettings({
         <div className="inline-flex items-center gap-1 shrink-0">
           <span className={ACCENT_SMALL_LABEL_TEXT_CLASS}>{messages.presets.label}</span>
           <div className="inline-flex items-center gap-1">
+            {/* An edited preset's name is set in italics; the list itself stays upright. */}
             <select
-              className={`bg-input border border-border rounded px-2 h-6 text-xs ${activeIdx === unsavedIdx ? "text-muted-foreground" : "text-foreground"}`}
+              className={`bg-input border border-border rounded px-2 h-6 text-xs ${activeIdx === unsavedIdx ? "text-muted-foreground" : "text-foreground"} ${presetDirty ? "italic" : ""}`}
               value={activeIdx}
               onChange={e => selectPreset(Number(e.target.value))}
-              title={activePresetBuiltinTooltip}
+              title={[activePresetBuiltinTooltip, presetDirty && messages.common.unsavedChanges].filter(Boolean).join("\n") || undefined}
             >
               {unsavedIdx >= 0 && (
                 // Disabled as well, for browsers that list hidden options.
                 <option value={unsavedIdx} hidden disabled>{messages.presets.displayName(UNSAVED_PRESET_NAME)}</option>
               )}
-              <optgroup className="text-foreground" label={messages.presets.builtInGroupLabel}>
+              <optgroup className="text-foreground not-italic" label={messages.presets.builtInGroupLabel}>
                 {presets.slice(0, builtInPresetCount).map((preset, idx) => (
                   <option
                     key={idx}
@@ -108,14 +109,11 @@ export function ToolbarPresetSettings({
                 ))}
               </optgroup>
               {savedPresets.length > 0 && (
-                <optgroup className="text-foreground" label={messages.presets.customGroupLabel}>
+                <optgroup className="text-foreground not-italic" label={messages.presets.customGroupLabel}>
                   {savedPresets.map(({ idx, name }) => <option key={idx} value={idx}>{name}</option>)}
                 </optgroup>
               )}
             </select>
-            {presetDirty && (
-              <span className="w-1.5 h-1.5 rounded-full bg-accent shrink-0 cursor-help" title={messages.common.unsavedChanges} />
-            )}
           </div>
           <button
             className={MUTED_SQUARE_ICON_BUTTON_CLASS}
@@ -123,18 +121,18 @@ export function ToolbarPresetSettings({
             title={presetPrimaryActionTitle}
             aria-label={presetPrimaryActionTitle}
           >
-            {presetDirty ? <Save size={14} /> : <Share2 size={14} />}
+            {presetDirty ? <Save size={14} className="text-warning-text" /> : <Share2 size={14} />}
           </button>
-          {canDeletePreset && (
-            <button
-              className={DESTRUCTIVE_SQUARE_ICON_BUTTON_CLASS}
-              onClick={deletePreset}
-              title={messages.presets.deleteTitle}
-              aria-label={messages.presets.deleteTitle}
-            >
-              <Trash2 size={14} />
-            </button>
-          )}
+          {/* Disabled rather than hidden, so the buttons after it keep their place. */}
+          <button
+            className={DESTRUCTIVE_SQUARE_ICON_BUTTON_CLASS}
+            onClick={deletePreset}
+            disabled={!canDeletePreset}
+            title={messages.presets.deleteTitle}
+            aria-label={messages.presets.deleteTitle}
+          >
+            <Trash2 size={14} />
+          </button>
           <button
             className={PRIMARY_SQUARE_ICON_BUTTON_CLASS}
             onClick={createPreset}
