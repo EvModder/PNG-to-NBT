@@ -1,10 +1,12 @@
 #!/usr/bin/env bun
 /**
- * Public API: auditBlockSupport() (maintenance/tests only)
+ * No game binaries, review tables or probe results belong in the browser bundle.
+ *
+ * Public API:
+ * - auditBlockSupport() (maintenance/tests only)
+ *
  * Callers:
  * - website/tests/minecraftVersions.mts
- *
- * No game binaries, review tables or probe results belong in the browser bundle.
  */
 import fs from "node:fs/promises";
 import path from "node:path";

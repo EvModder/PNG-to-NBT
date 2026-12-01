@@ -357,8 +357,8 @@ type ImportedPreset = Pick<FullPreset, "blockPreset" | "customColors" | "selecte
 
 // TEMP: read the published pipe-delimited format during the binary URL rollout.
 // Remove this fallback after migration; unpushed binary revisions are unsupported.
-// Restore positions from the published catalog before slabs, mosaic and grates
-// moved to hidden lists. These entries are legacy-only, never binary URL indices.
+// Restore positions from the published catalog before slabs, mosaic and grates moved to hidden lists.
+// These entries are legacy-only, never binary URL indices.
 const LEGACY_HIDDEN_POSITIONS: Partial<Record<number, [number, string][]>> = {
   2: [[2, "sandstone_slab"], [4, "cut_sandstone_slab"], [6, "smooth_sandstone_slab"], [12, "end_stone_brick_slab"], [20, "birch_slab"]],
   10: [[3, "granite_slab"], [5, "polished_granite_slab"], [12, "jungle_slab"]],

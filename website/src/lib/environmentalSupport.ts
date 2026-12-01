@@ -32,8 +32,8 @@ export function isGrowthCoverEnabled(block: string): boolean {
   return !isFillerDisabled(block.trim() || "air");
 }
 
-// Classify once per used palette, not once per generated block. Names/states that
-// need the same geometry share cache entries; filler validity is checked separately.
+// Classify once per used palette, not once per generated block.
+// Names/states that need the same geometry share cache entries; filler validity is checked separately.
 export function getEnvironmentalSettings(
   usedColors: Iterable<ColorRefKey>, selections: ColorBlockSelections, coverEnabled = isGrowthCoverEnabled(DEFAULT_GROWTH_COVER_BLOCK),
 ) {

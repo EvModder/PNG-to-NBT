@@ -68,8 +68,8 @@ export const MINECRAFT_VERSIONS = {
 export type MinecraftVersion = keyof typeof MINECRAFT_VERSIONS;
 
 // Only post-1.21.4 additions need entries; patterns also cover hidden catalog blocks.
-// These exact cutoffs also protect preset URL indices: register new blocks before
-// inserting them into either catalog list. Do not round release cutoffs to UI ranges.
+// These exact cutoffs also protect preset URL indices: register new blocks before inserting them into either catalog list.
+// Do not round release cutoffs to UI ranges.
 // Snapshot refreshes can shift preset URL indices, selecting different blocks or invalidating older links.
 // Callers:
 // - src/lib/minecraftVersion.ts

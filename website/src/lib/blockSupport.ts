@@ -159,9 +159,9 @@ export function standsOnFloor(block: string): boolean {
 
 // Whether this exact block can use this exact base, without help from other neighbors.
 // Scaffolding connectivity, chorus branches and side/ceiling attachments need geometry checks.
-// Chorus is treated as independently floor-supported: dense branches can still violate
-// surrounding-air rules. Sloped rails' raised-end support, piston movement and exotic
-// connected-wall states are not simulated here; catalog defaults do not request those states.
+// Chorus is treated as independently floor-supported: dense branches can still violate surrounding-air rules.
+// Sloped rails' raised-end support, piston movement and exotic connected-wall states are not simulated here;
+// catalog defaults do not request those states.
 export function canSupportBlock(support: string, block: string, dataVersion?: number): boolean {
   const base = getBlockSupport(support, dataVersion);
   const { id, props } = getBlockSupport(block, dataVersion);

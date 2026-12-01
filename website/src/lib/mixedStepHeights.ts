@@ -37,8 +37,8 @@ function needsRaisedStepSupport(block: string): boolean {
   return isFragileBlock(id) || id === "shelf_mushroom";
 }
 
-// Raised reuse must not add supports or leave unsupported blocks. Custom colors
-// stay on the existing layout because their placement requirements are unknown.
+// Raised reuse must not add supports or leave unsupported blocks.
+// Custom colors stay on the existing layout because their placement requirements are unknown.
 function canRaiseStepBlocks(
   usedColorKeys: Iterable<ColorRefKey>,
   selections: ColorBlockSelections,
@@ -76,8 +76,8 @@ export function getGroundedStepColors(
   }).sort((a, b) => a - b);
 }
 
-// Verified floor-supported shapes: jump directly onto <=1/4-height tops, or
-// land on exposed support and step onto inset tops <=1/2 high. Unknowns stay down.
+// Verified floor-supported shapes: jump directly onto <=1/4-height tops, or land on exposed support and step onto inset tops <=1/2 high.
+// Unknowns stay down.
 function canRaiseReachableBlock(block: string, growthCover: string): boolean {
   const { id, props, passable } = getBlockSupport(block);
   if (!isFragileBlock(id) || !standsOnFloor(block)) return false;
@@ -101,9 +101,8 @@ function canRaiseReachableBlock(block: string, growthCover: string): boolean {
   return false;
 }
 
-// Fragile blocks that return their own item when the block below is broken; scaffolding does once its whole
-// connected group is unsupported. The rest, and any unverified block, take a break action or are lost: they
-// stay (trapdoors), drop something else or nothing (amethyst, snow, cake, coral), or need shears or silk touch.
+// Fragile blocks that return their own item when the block below is broken; scaffolding does once its whole connected group is unsupported.
+// The rest, and any unverified block, take a break action or are lost: they stay (trapdoors), drop something else or nothing (amethyst, snow, cake, coral), or need shears or silk touch.
 function dropsUnsupported(block: string): boolean {
   const id = normalizeBlockId(block);
   return isFragileBlock(id) && !/(_trapdoor|_amethyst_bud|coral|coral_fan)$/.test(id)
@@ -194,8 +193,8 @@ export function countUnsupportedLifts(colorGrid: ColorGrid, palette: MixedStepPa
 // Callers:
 // - src/Index.tsx
 //
-// The palette covers every base color. Keying a tile's geometry by only the colors it
-// uses (plus the fillers placed in it) keeps block changes elsewhere from regenerating it.
+// The palette covers every base color.
+// Keying a tile's geometry by only the colors it uses (plus the fillers placed in it) keeps block changes elsewhere from regenerating it.
 export function scopeMixedStepPalette(palette: MixedStepPalette | undefined, usedColorKeys: Iterable<ColorRefKey>): MixedStepPalette | undefined {
   if (!palette) return undefined;
   const ids = new Set(Array.from(usedColorKeys, key => parseColorRefKey(key).id)).add(palette.shadeColor).add(palette.supportColor);
@@ -300,8 +299,8 @@ export function getSupportedStepHeights(
     const limits = column.map(color => !isTransparentColor(color)
       && (palette.canRaise[color.id] || color.id === palette.shadeColor || (!palette.floorOnlySupport && color.id === palette.supportColor))
       ? maxHeight - Number(color.shade === Shade.Dark) : 0);
-    // Each XZ column has its own color in one phase and its southern pixel's
-    // shader in the other. Count shared blocks once, regardless of phase order.
+    // Each XZ column has its own color in one phase and its southern pixel's shader in the other.
+    // Count shared blocks once, regardless of phase order.
     const score = (z: number, height: number, southHeight: number): number => {
       const south = column[z + 1];
       const shade = !south || isTransparentColor(south) ? 3 : south.shade;
@@ -332,8 +331,8 @@ export function getSupportedStepHeights(
         higherMinima[h] = best;
       }
       for (let height = 0; height <= limits[z]; ++height) {
-        // Away from the floor and adjacent heights, costs are constant on each
-        // side. Prefix/suffix minima keep the search O(pixels * height states).
+        // Away from the floor and adjacent heights, costs are constant on each side.
+        // Prefix/suffix minima keep the search O(pixels * height states).
         let count = 1;
         if (height > 2 && northLimit > 0) candidates[count++] = lowerMinima[Math.min(height - 2, northLimit)];
         for (let h = Math.max(1, height - 1); h <= Math.min(northLimit, height + 1); ++h) candidates[count++] = h;

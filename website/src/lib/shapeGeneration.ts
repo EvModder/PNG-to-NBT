@@ -514,8 +514,8 @@ function getMixedStepColumnHeights(colorGrid: ColorGrid, maxHeight: number, cach
       const canShare = z > 0 && !transparent && color.shade !== Shade.Light && !isTransparentColor(column[z - 1]);
       if (canShare && color.shade === Shade.Dark) baseline += 2 * operationWeight;
       next.fill(Infinity);
-      // Suffix minima find a compatible higher north block in O(1), keeping the
-      // full search O(pixels * states). Reuse these buffers for every column.
+      // Suffix minima find a compatible higher north block in O(1), keeping the full search O(pixels * states).
+      // Reuse these buffers for every column.
       let bestNorthHeight = maxHeight;
       for (let height = maxHeight; height >= 0; --height) {
         if (previous[height] <= previous[bestNorthHeight]) bestNorthHeight = height;

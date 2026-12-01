@@ -21,8 +21,8 @@ import type {
   TileWaterSetting,
 } from "@/lib/tileGeometryWorkerTypes";
 
-// Entry counts alone can retain gigabytes of dense geometry. Cells bound the
-// retained history (not active UI results); Map.size avoids scanning block contents.
+// Entry counts alone can retain gigabytes of dense geometry.
+// Cells bound the retained history (not active UI results); Map.size avoids scanning block contents.
 const MAX_CACHE_ENTRIES = 4096;
 const MAX_CACHE_CELLS = 1_048_576;
 const pool = createWorkerPool<Omit<TileGeometryWorkerRequest, "id">, TileBaseGeometryWorkerResult | TileFinalGeometryWorkerResult>(
@@ -37,8 +37,8 @@ const finalGeometryInflight = new Map<string, GeometryJob<TileFinalGeometryWorke
 
 function createGeometryCache<T extends GeometryResult>() {
   const entries = new Map<string, { value: T; size: number }>();
-  // The UI keeps the shape map, not the worker response wrapper. Reuse a live
-  // result after LRU eviction without pinning the map or relaxing the cell budget.
+  // The UI keeps the shape map, not the worker response wrapper.
+  // Reuse a live result after LRU eviction without pinning the map or relaxing the cell budget.
   const liveResults = new WeakMap<object, { key: string; value: T }>();
   let cells = 0;
   return {
@@ -200,8 +200,8 @@ export function getTileBaseGeometry(
   signal?: AbortSignal,
   displayed?: TileBaseGeometryWorkerResult["baseShapeMap"],
 ): Promise<TileBaseGeometryWorkerResult> {
-  // Multi-tile suppression uses grid statistics for the dropdown. Only flatness
-  // and the optional world-min-Y probe can require a Northline shape.
+  // Multi-tile suppression uses grid statistics for the dropdown.
+  // Only flatness and the optional world-min-Y probe can require a Northline shape.
   if (input.northlineOnly && !signal?.aborted) {
     if (input.flatModeBehavior === FlatModeBehavior.Plain)
       return Promise.resolve({ baseShapeMap: {}, baseNorthlineShape: null, isFlatShape: true });

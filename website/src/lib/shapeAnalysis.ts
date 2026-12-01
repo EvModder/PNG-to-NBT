@@ -134,8 +134,8 @@ function getVisibleColorShadeKey(colorGrid: ColorGrid, x: number, z: number): nu
 // Callers:
 // - src/lib/nbtExport.ts
 //
-// Distances of scaffolds standing on a sturdy block or an assumed floor (0), and of those they
-// hold up. Unsupported scaffolds have no distance.
+// Distances of scaffolds standing on a sturdy block or an assumed floor (0), and of those they hold up.
+// Unsupported scaffolds have no distance.
 export function getScaffoldingDistances(
   scaffolds: ReadonlyMap<number, unknown>, blockAt: (coord: number) => string | undefined,
   floors: ReadonlySet<number>, dataVersion: number,
@@ -299,8 +299,8 @@ function analyzePartMaterialNeeds(
     }
 
     if (!isWithinShapeBounds({ x, y, z }, part.bounds, NO_SUPPORT_FLOORS)) continue;
-    // Demand is independent of the selected support mode/block. Keep floor demand
-    // separate: explicit Flat supports override assumed floors for export, not eligibility.
+    // Demand is independent of the selected support mode/block.
+    // Keep floor demand separate: explicit Flat supports override assumed floors for export, not eligibility.
     if (cell.includes(FillerRole.CoralSupport) || cell.includes(FillerRole.SupportRetained) || (cell.includes(FillerRole.SupportFragile)
       && shouldIncludeFragileSupportCell(part, coord, cell, FillerRole.SupportFragile, options, fillerAssignments))) {
       if (part.supportFloorYs.has(y)) ++supportNeeds.atFloor;

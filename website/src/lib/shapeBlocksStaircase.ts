@@ -1024,8 +1024,8 @@ export function applyStaircaseVariantParty<T extends PositionedEntry>(
   const maxFeas = Array<number | undefined>(MAP_SIZE);
   const assignedTopY = Array<number | undefined>(MAP_SIZE);
   const columns = groupBlocksByColumn(blocks);
-  // Difference constraints on a line: rising/equal edges propagate south,
-  // falling/equal edges north. Two passes give the least feasible top heights.
+  // Difference constraints on a line: rising/equal edges propagate south, falling/equal edges north.
+  // Two passes give the least feasible top heights.
   let heightLimit = colorGrid[0].length - 1;
   if (minimizeHeight) {
     heightLimit = 0;

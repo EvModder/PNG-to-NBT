@@ -35,9 +35,9 @@ import type { ColorRef, ColorRgb } from "@/types/color";
 import { getSelectedCustomColorBlock } from "@/utils/customColors";
 
 const DEFAULT_NAMESPACE = "minecraft:";
-// Vanilla defaults these to no faces, which breaks on the next update and cannot be
-// placed in survival. Without a true face they get the site's default, down=true,
-// written explicitly like other placement states; false faces do not count.
+// Vanilla defaults these to no faces, which breaks on the next update and cannot be placed in survival.
+// Without a true face they get the site's default, down=true, written explicitly like other placement states;
+// false faces do not count.
 const MULTIFACE_BLOCKS = new Set(["glow_lichen", "resin_clump", "sculk_vein"]);
 const FACE_PROPERTY = /^\s*(north|south|east|west|up|down)\s*=/i;
 

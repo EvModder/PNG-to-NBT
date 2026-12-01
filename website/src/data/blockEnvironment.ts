@@ -57,8 +57,8 @@ export function getLightEmission(id: string, props: ReadonlyMap<string, string>)
   return LIGHT_LEVELS[id] ?? 0;
 }
 
-// Sturdy blocks that let light through; other sturdy blocks stop it. Partial-face
-// occlusion (slabs, stairs, extended pistons) is approximated by the sturdy top face.
+// Sturdy blocks that let light through; other sturdy blocks stop it.
+// Partial-face occlusion (slabs, stairs, extended pistons) is approximated by the sturdy top face.
 const LIGHT_TRANSPARENT = new Set([
   "glass", "ice", "frosted_ice", "brittle_ice", "slime_block", "honey_block", "beacon", "spawner", "trial_spawner",
   "vault", "barrier", "scaffolding", "azalea", "flowering_azalea", "mangrove_roots", "test_instance_block",

@@ -163,8 +163,8 @@ try {
     ...standard.blockPreset, selectedBlocks: { ...standard.blockPreset.selectedBlocks, 18: "future_insert_normal_18", 19: "future_insert_hidden_19" },
   }, supportFiller: "future_insert_middle_20", shadeFiller: "future_insert_hidden_21" });
 
-  // A future release could instead extend the last UI range. Its new endpoint
-  // must not change the availability cutoff recorded in an already-shared URL.
+  // A future release could instead extend the last UI range.
+  // Its new endpoint must not change the availability cutoff recorded in an already-shared URL.
   delete releases.future;
   releases[latestVersion].dataVersion = futureDataVersion;
   for (const { expected, url } of savedVersions) assert.deepEqual(await decodeFullPreset(url), expected);
@@ -223,8 +223,8 @@ const custom: FullPreset = {
   selectedBlocksCustom: { 0: "example:ruby[axis=x,lit=true]", 1: "", 2: "" },
 };
 await roundTrip(custom);
-// Custom choices have their own order/indices, unrelated to the vanilla catalog
-// and its version filtering. Base-palette RGB extensions must keep both mappings.
+// Custom choices have their own order/indices, unrelated to the vanilla catalog and its version filtering.
+// Base-palette RGB extensions must keep both mappings.
 const extended: FullPreset = { ...custom, blockPreset: {
   ...custom.blockPreset, selectedBlocks: { ...custom.blockPreset.selectedBlocks, 11: "example:stone[variant=rough,axis=x]" },
 }, customColors: [...custom.customColors, {

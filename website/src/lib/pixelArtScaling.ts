@@ -27,8 +27,8 @@ export function scalePixelArt(input: ImageData, mode: PixelArtScaleMode | null):
   if (targetCell === 1 && mode === "upscale") return input;
   if (targetCell === 1 && shortest <= MAP_SIZE) return input;
 
-  // A color boundary inside a repeated square rules out any cell size that does
-  // not divide its coordinate. GCD finds the largest exact grid in one scan.
+  // A color boundary inside a repeated square rules out any cell size that does not divide its coordinate.
+  // GCD finds the largest exact grid in one scan.
   const alignedData = data.byteOffset % 4 === 0 ? data : data.slice();
   const pixels = new Uint32Array(alignedData.buffer, alignedData.byteOffset, width * height);
   if (targetCell === 1 && mode !== "upscale") {

@@ -2257,8 +2257,8 @@ function assertZipMetadata(): void {
 
 function assertBlockSupportPairs(): void {
   const latest = MINECRAFT_VERSIONS["26.4"].dataVersion;
-  // Minecraft support rules distinguish full faces, center posts, rigid rims,
-  // collision faces and non-air/solid bases. These are deliberately not equivalent.
+  // Minecraft support rules distinguish full faces, center posts, rigid rims, collision faces and non-air/solid bases.
+  // These are deliberately not equivalent.
   const pairs: [string, string, boolean][] = [
     ["decorated_pot", "stone_pressure_plate", true], ["decorated_pot", "candle", true],
     ["decorated_pot", "dead_tube_coral_fan[waterlogged=false]", false],

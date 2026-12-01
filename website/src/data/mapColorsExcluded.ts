@@ -55,10 +55,9 @@ import { BASE_COLORS } from "./mapColors";
  */
 
 // Excluded block options grouped by map color ID.
-// Shared preset URLs use alphabetical indices separately from the normal lists,
-// filtered by Minecraft DataVersion. Register future blocks in BLOCK_INTRODUCTIONS.
-// Display reordering is safe; additions without a version cutoff, removals, renames
-// and moves between color/visibility lists can still break affected links.
+// Shared preset URLs use alphabetical indices separately from the normal lists, filtered by Minecraft DataVersion.
+// Register future blocks in BLOCK_INTRODUCTIONS.
+// Display reordering is safe; additions without a version cutoff, removals, renames and moves between color/visibility lists can still break affected links.
 // Saplings receive transparent covers; living coral receives waterlogged support below.
 const EXCLUDED_BY_ID: Partial<Record<number, string[]>> = {
   0: [

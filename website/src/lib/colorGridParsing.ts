@@ -158,8 +158,8 @@ function getInvalidDimensionNotices(imageData: ImageData, customColors: ColorRgb
 const COLOR_CHUNKS = new Set(["gAMA", "cHRM", "iCCP", "sRGB", "cICP", "mDCV", "cLLI"]);
 const SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
 
-// Only inspect chunk headers, not compressed pixel data. Blob slices avoid copying
-// a large upload into JS memory; retained chunks keep their original CRCs.
+// Only inspect chunk headers, not compressed pixel data.
+// Blob slices avoid copying a large upload into JS memory; retained chunks keep their original CRCs.
 async function withoutPngColorProfile(file: Blob): Promise<Blob | null> {
   const signature = new Uint8Array(await file.slice(0, 8).arrayBuffer());
   if (!SIGNATURE.every((byte, i) => signature[i] === byte)) return null;

@@ -138,8 +138,8 @@ function fireHazards(x: number, y: number, z: number, lava: boolean, at: BlockAt
 }
 
 function lightReaches(source: readonly number[], target: readonly number[], range: number, at: BlockAt): boolean {
-  // Only called after a bounded proximity match. Check light paths through air,
-  // glass and transparent blocks; partial-face occlusion remains approximate.
+  // Only called after a bounded proximity match.
+  // Check light paths through air, glass and transparent blocks; partial-face occlusion remains approximate.
   const queue = [[source[0], source[1], source[2], 0]];
   const visited = new Set<number>();
   for (let i = 0; i < queue.length; ++i) {
@@ -184,9 +184,10 @@ export function getPlacementWarnings(
   shapes: readonly GeneratedShape[], selections: ColorBlockSelections, assignments: readonly FillerAssignment[],
   assumeFloor: boolean, mode: BuildMode, crubTech = false,
 ) {
-  // Geometry is immutable. Keep a few palette/state variants without retaining discarded images.
-  // Unlike material counts, placement warnings must retain state tags in their key. Only blocks
-  // a shape places enter its key, so palette edits for other tiles reuse its warnings.
+  // Geometry is immutable.
+  // Keep a few palette/state variants without retaining discarded images.
+  // Unlike material counts, placement warnings must retain state tags in their key.
+  // Only blocks a shape places enter its key, so palette edits for other tiles reuse its warnings.
   const settingsKey = JSON.stringify([selections.minecraftVersion, selections.autoPickSupports, assignments, assumeFloor, crubTech, mode === BuildMode.Flat]);
   const combined = new Map<string, ReturnType<typeof analyzePlacementWarnings>[number]>();
   for (const shape of shapes) {
@@ -258,8 +259,8 @@ function analyzePlacementWarnings(
     if (!descriptions.has(block)) descriptions.set(block, describeBlock(block, dataVersion));
     return descriptions.get(block)!;
   };
-  // Blocks each part can place. Fillers resolve per position, so any filler cell admits
-  // every assignment and the substrate a fragile block substitutes below itself.
+  // Blocks each part can place.
+  // Fillers resolve per position, so any filler cell admits every assignment and the substrate a fragile block substitutes below itself.
   const palettes = getShapePalettes(shape);
   const partBlocks = palettes.map(({ colors, fillers: hasFillers }) => {
     const placed = [...colors.map(color => resolveShapeColorBlockName(color, selections, fillers) ?? ""),
@@ -287,8 +288,8 @@ function analyzePlacementWarnings(
     if (!blocks.some(block => block.id in MELT_LIGHT || checked(block))) continue;
     const bottomFloor = Math.min(...part.supportFloorYs);
     const waterBelowFloor = assumeFloor && hasWaterBelowFloor(part);
-    // Only the lowest platform can use arbitrary opaque substrates. Upper platforms
-    // and platforms over water need transparent blocks; glass models their support face.
+    // Only the lowest platform can use arbitrary opaque substrates.
+    // Upper platforms and platforms over water need transparent blocks; glass models their support face.
     const transparentFloor = (y: number) => assumeFloor && part.supportFloorYs.has(y) && (y !== bottomFloor || waterBelowFloor);
     // Per-part only: neighboring phases are not simultaneously built at their exported Y positions.
     const resolved = new Map<number, ReturnType<typeof describeBlock>>();
@@ -408,8 +409,8 @@ function analyzePlacementWarnings(
         missingCover ||= !exported(1).cover;
       }
       if (block.coral && !at(x, y - 1, z).wet) issues.coralSupport.add("coral");
-      // SpreadingSnowyBlock: grass and mycelium convert uncovered dirt within x/z +/-1 and y -3..+1,
-      // changing its map color. Dirt placed as a filler stays hidden below its block.
+      // SpreadingSnowyBlock: grass and mycelium convert uncovered dirt within x/z +/-1 and y -3..+1, changing its map color.
+      // Dirt placed as a filler stays hidden below its block.
       if (dirtPending && (id === "grass_block" || id === "mycelium")) {
         for (let dx = -1; dx <= 1 && dirtPending; ++dx) for (let dz = -1; dz <= 1 && dirtPending; ++dz) for (let dy = -3; dy <= 1; ++dy) {
           const target = part.cells.get(toShapeCoordKey(x + dx, y + dy, z + dz));

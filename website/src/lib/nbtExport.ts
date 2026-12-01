@@ -327,10 +327,9 @@ function materializePart(part: ShapePart, options: ExportOptions, supportFloorYs
 
 const SCAFFOLDING = "minecraft:scaffolding";
 
-// Write the support state the game derives, since bare scaffolding loads as distance=7 and
-// verifiers flag every grounded scaffold. Only non-default values are added; unsupported
-// scaffolds keep the default, as the game breaks them anyway. Runs per part, before any slope
-// or split moves blocks away from the floor coordinates.
+// Write the support state the game derives, since bare scaffolding loads as distance=7 and verifiers flag every grounded scaffold.
+// Only non-default values are added; unsupported scaffolds keep the default, as the game breaks them anyway.
+// Runs per part, before any slope or split moves blocks away from the floor coordinates.
 function setScaffoldingStates(blocks: readonly PaletteSourceBlock[], supportFloorYs: ReadonlySet<number>, dataVersion: number): void {
   const scaffolds = new Map(blocks.filter(block => block.blockName.startsWith(SCAFFOLDING))
     .map(block => [toShapeCoordKey(block.x, block.y, block.z), block]));
