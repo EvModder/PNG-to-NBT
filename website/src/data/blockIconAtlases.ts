@@ -570,7 +570,7 @@ export const BLOCK_ICON_ATLASES = {
     },
     "height": 368,
     "rows": 23,
-    "src": "block-icons.primary.1b4fe08f992d.png",
+    "src": "block-icons.primary.1b4fe08f992d.webp",
     "width": 384
   },
   "unused": {
@@ -1108,7 +1108,7 @@ export const BLOCK_ICON_ATLASES = {
     },
     "height": 368,
     "rows": 23,
-    "src": "block-icons.unused.0afbe0884421.png",
+    "src": "block-icons.unused.0afbe0884421.webp",
     "width": 368
   }
 } as const satisfies Record<BlockIconAtlasName, BlockIconAtlasManifest>;

@@ -60,9 +60,10 @@ def build_atlas(name: str, source_dir: Path) -> dict:
         hasher.update(json.dumps(entries, sort_keys=True, separators=(",", ":")).encode("utf-8"))
         hasher.update(atlas.tobytes())
         digest = hasher.hexdigest()[:12]
-        out_name = f"block-icons.{name}.{digest}.png"
+        out_name = f"block-icons.{name}.{digest}.webp"
         out_path = PACKED_ROOT / out_name
-        atlas.save(out_path, optimize=True)
+        # Lossless WebP is about half the size of the PNG; exact keeps the color under transparent pixels.
+        atlas.save(out_path, "WEBP", lossless=True, quality=100, method=6, exact=True)
     finally:
         for _, image in opened:
             image.close()
@@ -120,7 +121,7 @@ def main() -> int:
         raise RuntimeError(f"Icons exist in both primary and unused sets: {', '.join(sorted(duplicates))}")
 
     PACKED_ROOT.mkdir(parents=True, exist_ok=True)
-    for stale in PACKED_ROOT.glob("block-icons.*.png"):
+    for stale in PACKED_ROOT.glob("block-icons.*"):
         stale.unlink()
 
     manifests = {
