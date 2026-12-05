@@ -3,10 +3,10 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "packageManager": "bun@1.4.3",
+  "packageManager": "bun@1.4.5",
   "engines": {
-    "bun": "1.4.3",
-    "node": "26.11.1"
+    "bun": "1.4.5",
+    "node": "26.14.0"
   },
   "scripts": {
     "dev": "vite",
@@ -41,21 +41,21 @@
     "build:block-icons": "python3 ../scripts/generate-stateful-icon-overrides.py && node ../scripts/build-block-icon-files.mjs && python3 ../scripts/postprocess-block-icon-files.py && python3 ../scripts/render-shulker-icons.py && python3 ../scripts/build-icon-atlases.py"
   },
   "dependencies": {
-    "lucide-react": "^1.55.0",
-    "react": "^19.3.0",
-    "react-dom": "^19.3.0",
+    "lucide-react": "^1.88.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "utif": "^3.1.0"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "^4.3.3",
-    "@types/node": "^26.6.5",
-    "@types/react": "^19.3.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@types/utif": "^3.0.6",
-    "@vitejs/plugin-react": "^6.1.2",
-    "playwright": "^1.64.1",
-    "tailwindcss": "^4.3.3",
+    "@vitejs/plugin-react": "^6.3.1",
+    "playwright": "^1.65.2",
+    "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
-    "vite": "^8.3.4"
+    "vite": "^8.4.1"
   }
 }
