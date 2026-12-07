@@ -23,7 +23,6 @@ import type { ColorRgb } from "@/types/color";
 import { BuildMode, SuppressStepDirection } from "@/types/conversion";
 import { SupportMode } from "@/types/ui";
 import { decodeUrlParamBytes, encodeUrlParamBytes } from "@/lib/codecUrlParam";
-import { decodeTextPreset, getLegacyCatalog, readLegacyPresetTail } from "@/lib/codecPresetLegacy";
 import { getSelectedCustomColorBlock } from "@/utils/customColors";
 import { sanitizeUserBlockEntry } from "@/lib/blockId";
 import { getMinecraftCatalog } from "@/lib/minecraftVersion";
@@ -376,9 +375,11 @@ async function decodeBinaryPreset(encoded: string): Promise<FullPreset | null> {
     if (!bytes) return null;
     const reader = new PresetReader(bytes);
     const format = reader.byte();
-    const head = readPresetHead(reader, await getLegacyCatalog(format));
+    // Older links are rare, so their reader loads only for them.
+    const legacy = format === FORMAT_VERSION ? null : await import("@/lib/codecPresetLegacy");
+    const head = readPresetHead(reader, await legacy?.getLegacyCatalog(format));
     if (!head) return null;
-    const tail = format === FORMAT_VERSION ? readPresetTail(reader, head) : readLegacyPresetTail(reader, head, format);
+    const tail = legacy ? legacy.readLegacyPresetTail(reader, head, format) : readPresetTail(reader, head);
     if (!tail || reader.remaining !== 0) return null;
     const { name, selectedBlocks, customColors, selectedBlocksCustom } = head;
     const { settings, blockFallbacks } = tail;
@@ -393,7 +394,7 @@ export type ImportedPreset = Pick<FullPreset, "blockPreset" | "customColors" | "
 // Callers:
 // - src/Index.tsx
 export async function decodeFullPreset(encoded: string): Promise<ImportedPreset | null> {
-  return await decodeBinaryPreset(encoded) ?? await decodeTextPreset(encoded);
+  return await decodeBinaryPreset(encoded) ?? await (await import("@/lib/codecPresetLegacy")).decodeTextPreset(encoded);
 }
 
 // Callers:
