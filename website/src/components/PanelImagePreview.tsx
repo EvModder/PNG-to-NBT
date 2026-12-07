@@ -15,7 +15,8 @@ import { PreviewCanvas } from "@/components/PreviewCanvas";
 import type { PreviewPixelMask, PreviewPixelReplacement } from "@/lib/previewImageEdits";
 import { getTargetTileDimensions } from "@/lib/colorGridParsing";
 import type { InputPaletteEquivalence } from "@/lib/colorGridParsingCore";
-import { PaletteNoticeKind, messages, type PaletteNotice } from "@/lib/messages";
+import { messages } from "@/lib/messages";
+import { PaletteNoticeKind, type PaletteNotice } from "@/types/paletteNotice";
 import {
   DESTRUCTIVE_SWATCH_SIZED_ICON_BUTTON_CLASS,
   MUTED_INLINE_TOGGLE_CONTROL_CLASS,

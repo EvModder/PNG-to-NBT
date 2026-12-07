@@ -27,7 +27,7 @@
  */
 import { BASE_COLORS, TRANSPARENCY_BASE_INDEX, WATER_BASE_INDEX } from "@/data/mapColors";
 import { getShadedRgb, packRgb, unpackRgb, MAP_SIZE, TRANSPARENT_COLOR } from "@/utils/color";
-import { messages, type PaletteNotice } from "@/lib/messages";
+import { PaletteNoticeKind, type PaletteNotice } from "@/types/paletteNotice";
 import { Shade, type ColorGrid, type ColorRgb, type ShadedColorRef } from "@/types/color";
 import { FlatModeBehavior, PixelParity, type ColorFrequencyMap, type ColorGridStats } from "@/lib/colorGridAnalysis";
 import { getColorGridCacheKey } from "@/utils/colorGridKey";
@@ -474,8 +474,8 @@ export function buildConversionNotices(
   { convertedCount, totalInputColorCount, fewerOutputColorCount, allInputColorsValid }: PaletteConversionSummary,
 ): PaletteNotice[] {
   const notices: PaletteNotice[] = [
-    messages.parsing.convertedPaletteColorsNotice(convertedCount, totalInputColorCount, allInputColorsValid),
+    { kind: PaletteNoticeKind.ConvertedPaletteColors, convertedCount, totalInputColorCount, allInputColorsValid },
   ];
-  if (fewerOutputColorCount > 0) notices.push(messages.parsing.reducedUniqueColorsNotice(fewerOutputColorCount));
+  if (fewerOutputColorCount > 0) notices.push({ kind: PaletteNoticeKind.ReducedUniqueColors, fewerOutputColorCount });
   return notices;
 }

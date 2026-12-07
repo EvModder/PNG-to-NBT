@@ -9,7 +9,8 @@
 import { Fragment } from "react";
 import { PREVIEW_WARNING_FRAME_CLASS } from "@/data/uiClasses";
 import { INVALID_COLORS_PALETTE_OPTIONS, type InvalidColorsPalette } from "@/data/defaultSettings";
-import { PaletteNoticeKind, messages, type PaletteNotice } from "@/lib/messages";
+import { messages } from "@/lib/messages";
+import { PaletteNoticeKind, type PaletteNotice } from "@/types/paletteNotice";
 import type { InputPaletteEquivalence } from "@/lib/colorGridParsingCore";
 
 // Notices owned by this component rather than the generic preview banners.

@@ -4,8 +4,6 @@
  * - Locale catalogs live under `src/data/i18n/` and are intended to remain pure data only.
  *
  * Public API:
- * - PaletteNoticeKind
- * - PaletteNotice
  * - LOCALE_BROWSER
  * - LocalePreference
  * - SUPPORTED_LOCALES
@@ -29,10 +27,6 @@
  * - src/components/ToolbarFillerSettings.tsx
  * - src/components/ToolbarPresetSettings.tsx
  * - src/lib/colorGridParsing.ts
- * - src/lib/colorGridParsingCore.ts
- * - src/lib/tileParsing.worker.ts
- * - src/lib/tileParsingWorkerClient.ts
- * - src/lib/tileParsingWorkerTypes.ts
  */
 import { STORAGE_KEYS } from "@/data/storageKeys";
 import { normalizeBlockId } from "./blockId";
@@ -40,6 +34,7 @@ import type { InvalidColorsPalette } from "@/data/defaultSettings";
 import { enCatalog, type MessageCatalog } from "@/data/i18n/en";
 import { esCatalog } from "@/data/i18n/es";
 import { Shade } from "@/types/color";
+import { PaletteNoticeKind, type PaletteNotice } from "@/types/paletteNotice";
 import { BuildMode, SuppressStepDirection } from "@/types/conversion";
 import { SupportMode, type BlockDisplayMode, type ColumnId } from "@/types/ui";
 import { buildModeUsesLayerGap } from "@/utils/conversion";
@@ -226,46 +221,6 @@ function formatDimensionChangeLines(
 // Callers:
 // - src/Index.tsx
 // - src/components/ImageColorNotice.tsx
-// - src/components/PanelImagePreview.tsx
-// - src/lib/colorGridParsing.ts
-export enum PaletteNoticeKind {
-  Freeform = "freeform",
-  SizeError = "size_error",
-  UnsupportedPaletteColors = "unsupported_palette_colors",
-  ConvertedPaletteColors = "converted_palette_colors",
-  ScaledImage = "scaled_image",
-  CroppedImage = "cropped_image",
-  CroppedImageRemovedPixels = "cropped_image_removed_pixels",
-  PaddedImage = "padded_image",
-  PaddedImageAddedPixels = "padded_image_added_pixels",
-  ReducedUniqueColors = "reduced_unique_colors",
-  LossyFormatHint = "lossy_format_hint",
-}
-
-// Callers:
-// - src/Index.tsx
-// - src/components/ImageColorNotice.tsx
-// - src/components/PanelImagePreview.tsx
-// - src/lib/colorGridParsing.ts
-// - src/lib/colorGridParsingCore.ts
-// - src/lib/tileParsingWorkerClient.ts
-// - src/lib/tileParsingWorkerTypes.ts
-export type PaletteNotice =
-  | { kind: PaletteNoticeKind.Freeform; tone: "info" | "warning" | "error"; text: string }
-  | { kind: PaletteNoticeKind.SizeError; width: number; height: number }
-  | { kind: PaletteNoticeKind.UnsupportedPaletteColors; colors: number[]; restrictedPalette: boolean }
-  | { kind: PaletteNoticeKind.ConvertedPaletteColors; convertedCount: number; totalInputColorCount: number; allInputColorsValid: boolean }
-  | { kind: PaletteNoticeKind.ScaledImage; width: number; height: number; outputWidth: number; factor: number; upscaled: boolean }
-  | { kind: PaletteNoticeKind.CroppedImage; width: number; height: number }
-  | { kind: PaletteNoticeKind.CroppedImageRemovedPixels; left: number; right: number; top: number; bottom: number }
-  | { kind: PaletteNoticeKind.PaddedImage; width: number; height: number }
-  | { kind: PaletteNoticeKind.PaddedImageAddedPixels; left: number; right: number; top: number; bottom: number }
-  | { kind: PaletteNoticeKind.ReducedUniqueColors; fewerOutputColorCount: number }
-  | { kind: PaletteNoticeKind.LossyFormatHint; formatLabel: string };
-
-// Callers:
-// - src/Index.tsx
-// - src/components/ImageColorNotice.tsx
 // - src/components/PackedBlockIcon.tsx
 // - src/components/PanelColorBlockTable.tsx
 // - src/components/PanelCredits.tsx
@@ -278,8 +233,6 @@ export type PaletteNotice =
 // - src/components/ToolbarFillerSettings.tsx
 // - src/components/ToolbarPresetSettings.tsx
 // - src/lib/colorGridParsing.ts
-// - src/lib/colorGridParsingCore.ts
-// - src/lib/tileParsing.worker.ts
 export const messages = {
   locale: catalog.locale,
   common: { ...catalog.common, clearSelectionSymbol: "∅", missingTextureSymbol: "?" },

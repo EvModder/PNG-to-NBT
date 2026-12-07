@@ -162,10 +162,9 @@ import {
   getLocalePreference,
   setLocalePreference,
   messages,
-  PaletteNoticeKind,
   type LocalePreference,
-  type PaletteNotice,
 } from "@/lib/messages";
+import { PaletteNoticeKind, type PaletteNotice } from "@/types/paletteNotice";
 import { decodeFullPreset, encodeFullPreset, loadPresets } from "@/lib/codecPreset";
 import { buildInputColorPalette, compareInputColorPalettes, presetCoversAllColors } from "@/lib/colorGridParsingCore";
 import { getColorGridCacheKey } from "@/utils/colorGridKey";

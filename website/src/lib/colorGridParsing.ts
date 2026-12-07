@@ -17,7 +17,8 @@
  * - src/lib/tileGeometryJoined.ts
  */
 import type { InvalidDimensionsMode } from "@/data/defaultSettings";
-import { messages, PaletteNoticeKind, type PaletteNotice } from "@/lib/messages";
+import { messages } from "@/lib/messages";
+import { PaletteNoticeKind, type PaletteNotice } from "@/types/paletteNotice";
 import { MAP_SIZE, packRgb } from "@/utils/color";
 import type { ColorGrid, ColorRgb } from "@/types/color";
 import type { ColorGridStats } from "@/lib/colorGridAnalysis";

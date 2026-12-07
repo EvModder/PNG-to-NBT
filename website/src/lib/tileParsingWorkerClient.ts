@@ -6,7 +6,7 @@
  * - src/lib/colorGridParsing.ts
  */
 import { cloneImageData, extractImageRegionPixels } from "@/lib/colorGridParsingCore";
-import type { PaletteNotice } from "@/lib/messages";
+import type { PaletteNotice } from "@/types/paletteNotice";
 import type {
   TileParsingWorkerImagePatch,
   TileParsingWorkerRequest,

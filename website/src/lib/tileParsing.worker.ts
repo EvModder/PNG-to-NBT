@@ -23,7 +23,7 @@ import type {
   TileParsingWorkerResult,
   TileParsingWorkerTileResult,
 } from "@/lib/tileParsingWorkerTypes";
-import { messages } from "@/lib/messages";
+import { PaletteNoticeKind } from "@/types/paletteNotice";
 
 function extractImagePatch(
   imageData: ImageData,
@@ -46,7 +46,7 @@ function parseAssignedTiles(message: TileParsingWorkerRequest): TileParsingWorke
   const baseLookup = getBaseColorLookup(allowedColors);
   const customLookup = buildCustomShadeLookup(customColors, allowedColors);
   const tileResults: TileParsingWorkerTileResult[] = [];
-  const paletteNotices = [];
+  const paletteNotices: TileParsingWorkerResult["paletteNotices"] = [];
   const imagePatches: TileParsingWorkerImagePatch[] = [];
   let hasBlockingIssue = false;
 
@@ -70,11 +70,10 @@ function parseAssignedTiles(message: TileParsingWorkerRequest): TileParsingWorke
         paletteNotices.push(...buildConversionNotices(conversionSummary));
         imagePatches.push(extractImagePatch(imageData, localStartX, localStartZ, tile.startX, tile.startZ));
         tileHasBlockingIssue = false;
-      } else {
-        paletteNotices.push(messages.parsing.unsupportedPaletteColorsNotice(analysis.unsupportedColors, !!allowedColors));
       }
-    } else if (analysis.unsupportedColors.length > 0) {
-      paletteNotices.push(messages.parsing.unsupportedPaletteColorsNotice(analysis.unsupportedColors, !!allowedColors));
+    }
+    if (analysis.unsupportedColors.length > 0) {
+      paletteNotices.push({ kind: PaletteNoticeKind.UnsupportedPaletteColors, colors: analysis.unsupportedColors, restrictedPalette: !!allowedColors });
     }
 
     tileResults.push({
@@ -115,7 +114,8 @@ self.onmessage = (event: MessageEvent<TileParsingWorkerRequest>) => {
   } catch (error) {
     self.postMessage({
       id: message.id,
-      error: error instanceof Error ? error.message : messages.parsing.conversionFailed,
+      // The main thread words an error without a message.
+      error: error instanceof Error ? error.message : "",
     } satisfies TileParsingWorkerResponse);
   }
 };

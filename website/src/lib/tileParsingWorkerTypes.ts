@@ -11,7 +11,7 @@
  * - src/lib/tileParsing.worker.ts
  * - src/lib/tileParsingWorkerClient.ts
  */
-import type { PaletteNotice } from "@/lib/messages";
+import type { PaletteNotice } from "@/types/paletteNotice";
 import type { InputColorPalette } from "@/lib/colorGridParsingCore";
 import type { ColorGridStats } from "@/lib/colorGridAnalysis";
 import type { ColorGrid, ColorRgb } from "@/types/color";
