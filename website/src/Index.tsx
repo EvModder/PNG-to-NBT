@@ -2278,7 +2278,7 @@ const Index = () => {
       nextSelected.some((index, position) => index !== selectedTileIndices[position]);
     if (selectionChanged) setSelectedTileIndices(nextSelected);
     if (tileSelectionAnchorIndex !== null && tileSelectionAnchorIndex >= tileCount) {
-      setTileSelectionAnchorIndex(nextSelected[nextSelected.length - 1] ?? null);
+      setTileSelectionAnchorIndex(nextSelected.at(-1) ?? null);
     }
   }, [selectedTileIndices, tileSelectionAnchorIndex, tileCount]);
 
@@ -3085,7 +3085,7 @@ const Index = () => {
     setSelectedTileIndices(current => {
       const effectiveCurrent = getEffectiveTileSelection(current, tileCount);
       if (modifiers.shiftKey) {
-        const anchorIndex = tileSelectionAnchorIndex ?? current[current.length - 1] ?? tileIndex;
+        const anchorIndex = tileSelectionAnchorIndex ?? current.at(-1) ?? tileIndex;
         const range = buildTileSelectionRange(anchorIndex, tileIndex);
         return normalizeTileSelection(additive ? mergeTileSelections(effectiveCurrent, range) : range, tileCount);
       }

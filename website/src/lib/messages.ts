@@ -150,7 +150,7 @@ function formatPlural(forms: PluralForms, count: number, values: TemplateValues 
 }
 
 function getLookupValue<T extends string>(lookup: Record<T, string>, key: T | string, fallback: string): string {
-  return Object.prototype.hasOwnProperty.call(lookup, key) ? lookup[key as T] : fallback;
+  return Object.hasOwn(lookup, key) ? lookup[key as T] : fallback;
 }
 
 function formatBlockIdList(blockIds: readonly string[]): string {
@@ -247,7 +247,7 @@ export const messages = {
     fallbackKeep: (operator: "<" | ">", version: string) => `MC ${operator} ${version}`,
     displayName: (name: string) => getLookupValue(catalog.presets.displayNames, name, name),
     builtinTooltip(name: string): string | undefined {
-      return Object.prototype.hasOwnProperty.call(catalog.presets.builtinTooltips, name)
+      return Object.hasOwn(catalog.presets.builtinTooltips, name)
         ? catalog.presets.builtinTooltips[name as keyof typeof catalog.presets.builtinTooltips]
         : undefined;
     },
