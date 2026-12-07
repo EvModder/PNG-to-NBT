@@ -1377,7 +1377,7 @@ const Index = () => {
 
         const nextFlatModeBehavior = getAggregatedFlatModeBehavior(nextBaseAnalyses);
         const nextIsFlatShape = nextBaseAnalyses.length > 0 && nextBaseAnalyses.every(tile => tile.isFlatShape);
-        const nextFlatBuildAtWorldMinYEligible = getFlatBuildAtWorldMinYEligible(nextBaseAnalyses, flatAssumeSupportFloor);
+        const nextFlatBuildAtWorldMinYEligible = getFlatBuildAtWorldMinYEligible(nextBaseAnalyses);
         const nextActiveFlatBuildAtWorldMinY = nextFlatBuildAtWorldMinYEligible && buildAtWorldMinY;
         const nextFlatRequiresVsFillers =
           nextFlatModeBehavior === FlatModeBehavior.ToggleableBuildAtWorldMinY &&
@@ -1422,11 +1422,7 @@ const Index = () => {
           return;
         }
 
-        const nextBuildAtWorldMinYEligible = getBuildAtWorldMinYEligibleForBuildMode(
-          nextBaseAnalyses,
-          nextResolvedBuildMode,
-          modeAssumeSupportFloor,
-        );
+        const nextBuildAtWorldMinYEligible = getBuildAtWorldMinYEligibleForBuildMode(nextBaseAnalyses, nextResolvedBuildMode);
         const nextActiveBuildAtWorldMinY = nextBuildAtWorldMinYEligible && buildAtWorldMinY;
         const nextUseCrubTechShadeFillers =
           crubTech &&
@@ -1596,8 +1592,6 @@ const Index = () => {
     uniformSuppressStepSpacing,
     crubTech,
     effectiveSuppressStepDirection,
-    modeAssumeSupportFloor,
-    flatAssumeSupportFloor,
     buildAtWorldMinY,
     hasMultipleTiles,
     flatSuppressStepsEnabled,
@@ -1612,8 +1606,8 @@ const Index = () => {
   );
   const isFlatShape = tileBaseAnalyses.length > 0 && tileBaseAnalyses.every(tile => tile.isFlatShape);
   const flatBuildAtWorldMinYEligible = useMemo(
-    () => getFlatBuildAtWorldMinYEligible(tileBaseAnalyses, flatAssumeSupportFloor),
-    [tileBaseAnalyses, flatAssumeSupportFloor],
+    () => getFlatBuildAtWorldMinYEligible(tileBaseAnalyses),
+    [tileBaseAnalyses],
   );
   const flatShowBuildAtWorldMinYToggle = imageValid && flatBuildAtWorldMinYEligible;
   const activeFlatBuildAtWorldMinY = flatShowBuildAtWorldMinYToggle && buildAtWorldMinY;
@@ -1986,8 +1980,8 @@ const Index = () => {
     [twoLayerRequiresLateShading, hasMultipleTiles, showFlatNbtSuppressStepOptions],
   );
   const buildAtWorldMinYEligible = useMemo(
-    () => getBuildAtWorldMinYEligibleForBuildMode(tileBaseAnalyses, effectiveBuildMode, effectiveApplySupportFloorYs),
-    [tileBaseAnalyses, effectiveBuildMode, effectiveApplySupportFloorYs],
+    () => getBuildAtWorldMinYEligibleForBuildMode(tileBaseAnalyses, effectiveBuildMode),
+    [tileBaseAnalyses, effectiveBuildMode],
   );
   const showBuildAtWorldMinYToggle = imageValid && buildAtWorldMinYEligible;
   const shadingMethodTooltip = messages.buildMode.tooltip(buildMode);

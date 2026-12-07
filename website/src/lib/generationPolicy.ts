@@ -176,32 +176,27 @@ export function resolveTileWaterSetting(
 }
 
 // Every build is placed at the world's lowest Y together: one that would lose a light pixel there rules it out for all.
-// So do supports under the lowest blocks, which would take their place.
+// Nothing is below that Y, so neither an assumed floor nor supports under the lowest blocks have a say.
 function isWorldMinYEligible(
-  tiles: readonly TileBaseAnalysis[], assumeFloor: boolean,
-  getShape: (tile: TileBaseAnalysis) => GeneratedShape | null | undefined, flat = false,
+  tiles: readonly TileBaseAnalysis[], getShape: (tile: TileBaseAnalysis) => GeneratedShape | null | undefined, flat = false,
 ): boolean {
   const states = tiles.map(tile => getShape(tile)?.worldMinY);
   // A flat build cannot raise its light pixels.
-  return assumeFloor && !states.some(state => state?.blocked || (flat && state?.raises))
+  return !states.some(state => state?.blocked || (flat && state?.raises))
     && tiles.some((tile, index) => states[index]?.saves && (!flat || tile.flatModeBehavior === FlatModeBehavior.ToggleableBuildAtWorldMinY));
 }
 
-export function getFlatBuildAtWorldMinYEligible(
-  tileBaseAnalyses: readonly TileBaseAnalysis[],
-  applySupportFloorYs: boolean,
-): boolean {
-  return isWorldMinYEligible(tileBaseAnalyses, applySupportFloorYs, tile => tile.baseNorthlineShape, true);
+export function getFlatBuildAtWorldMinYEligible(tileBaseAnalyses: readonly TileBaseAnalysis[]): boolean {
+  return isWorldMinYEligible(tileBaseAnalyses, tile => tile.baseNorthlineShape, true);
 }
 
 export function getBuildAtWorldMinYEligibleForBuildMode(
   tileBaseAnalyses: readonly TileBaseAnalysis[],
   buildMode: BuildMode,
-  applySupportFloorYs: boolean,
 ): boolean {
   if (!buildModeUsesWorldMinYGeometry(buildMode)) return false;
   if (buildMode === BuildMode.Flat) {
-    return getFlatBuildAtWorldMinYEligible(tileBaseAnalyses, applySupportFloorYs);
+    return getFlatBuildAtWorldMinYEligible(tileBaseAnalyses);
   }
-  return isWorldMinYEligible(tileBaseAnalyses, applySupportFloorYs, tile => getShapeForBuildMode(tile.baseShapeMap, buildMode, tile.isFlatShape));
+  return isWorldMinYEligible(tileBaseAnalyses, tile => getShapeForBuildMode(tile.baseShapeMap, buildMode, tile.isFlatShape));
 }

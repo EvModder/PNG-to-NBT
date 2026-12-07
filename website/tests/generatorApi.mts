@@ -152,6 +152,11 @@ assert(!supportedSand.warnings.some(warning => warning.code.startsWith("PLACEMEN
 const lowestSand = await generateTile({ colors: tile((x, z) => x || z === 3 || z > 5 ? 0 : 9), blocks: { 2: "sand" }, options: { mode: "staircase_northline" } });
 assert(lowestSand.effectiveOptions.buildAtWorldMinY);
 assert.deepEqual(lowestSand.warnings.filter(w => w.code.startsWith("PLACEMENT_")).map(w => w.code), ["PLACEMENT_WORLD_MIN_Y_SUPPORT"]);
+// Nothing is below that Y to assume, so the floor setting does not decide whether to build there.
+const floorlessSand = await generateTile({ colors: tile((x, z) => x || z === 3 || z > 5 ? 0 : 9), blocks: { 2: "sand" },
+  options: { mode: "staircase_northline", assumeSupportFloor: false } });
+assert(floorlessSand.effectiveOptions.buildAtWorldMinY);
+assert.deepEqual(floorlessSand.warnings.filter(w => w.code.startsWith("PLACEMENT_")).map(w => w.code), ["PLACEMENT_WORLD_MIN_Y_SUPPORT"]);
 // Its flat pixel south of the gap needs a void-shading filler only above the world's lowest Y.
 assert(!lowestSand.warnings.some(w => w.code === "VOID_FILLERS"));
 const raisedSand = await generateTile({ colors: tile((x, z) => x || z === 3 || z > 5 ? 0 : 9), blocks: { 2: "sand" },

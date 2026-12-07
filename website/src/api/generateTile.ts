@@ -288,7 +288,7 @@ export async function generateTile(request: GenerateTileRequest): Promise<Genera
     flatModeBehavior: derived.flatModeBehavior, layerGap: options.layerGap, paletteSeed, partyMinHeight: options.partyMinHeight,
     enableWaterConvenience: options.support !== SupportMode.None }) : null;
   options.buildAtWorldMinY &&= getBuildAtWorldMinYEligibleForBuildMode(
-    [{ ...base!, flatModeBehavior: derived.flatModeBehavior }], mode, options.assumeSupportFloor);
+    [{ ...base!, flatModeBehavior: derived.flatModeBehavior }], mode);
   requireInput(mode !== BuildMode.Flat || base?.isFlatShape, "This tile cannot use flat mode; specify a compatible generation mode");
   requireInput(mode !== BuildMode.Flat || derived.flatModeBehavior !== FlatModeBehavior.ToggleableBuildAtWorldMinY
     || options.buildAtWorldMinY, "Flat mode requires buildAtWorldMinY for this tile");
