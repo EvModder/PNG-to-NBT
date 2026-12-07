@@ -57,7 +57,9 @@ for (const [file, source] of text) {
     const target = resolveSpecifier(file, match[1]);
     if (!target || target === file) continue;
     addTo(fileCallers, target, file);
-    addTo(exportCallers, `${target}#default`, file);
+    // `(await import("x")).name` takes that export.
+    const member = source.slice(match.index + match[0].length).match(/^\s*\)\s*\)\.(\w+)/)?.[1];
+    addTo(exportCallers, `${target}#${member ?? "default"}`, file);
   }
 }
 

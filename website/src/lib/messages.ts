@@ -32,7 +32,6 @@ import { STORAGE_KEYS } from "@/data/storageKeys";
 import { normalizeBlockId } from "./blockId";
 import type { InvalidColorsPalette } from "@/data/defaultSettings";
 import { enCatalog, type MessageCatalog } from "@/data/i18n/en";
-import { esCatalog } from "@/data/i18n/es";
 import { Shade } from "@/types/color";
 import { PaletteNoticeKind, type PaletteNotice } from "@/types/paletteNotice";
 import { BuildMode, SuppressStepDirection } from "@/types/conversion";
@@ -50,17 +49,17 @@ type PluralForms = {
   other: string;
 };
 
+// English is the fallback and needs no request of its own; another language loads only for its readers.
 const CATALOGS = {
-  en: enCatalog,
-  es: esCatalog,
-} as const satisfies Record<string, MessageCatalog>;
+  en: () => enCatalog,
+  es: async () => (await import("@/data/i18n/es")).esCatalog,
+} as const satisfies Record<string, () => MessageCatalog | Promise<MessageCatalog>>;
 const LOCALE_LABELS = {
   en: "English",
   es: "Español",
 } as const satisfies Record<keyof typeof CATALOGS, string>;
 
 type SupportedLocale = keyof typeof CATALOGS;
-type ActiveCatalog = MessageCatalog;
 
 const FALLBACK_LOCALE: SupportedLocale = "en";
 export const LOCALE_BROWSER = "browser";
@@ -85,14 +84,14 @@ function getStoredLocale(): SupportedLocale | null {
   }
 }
 
-function getActiveCatalog(): ActiveCatalog {
+function getActiveLocale(): SupportedLocale {
   const storedLocale = getStoredLocale();
-  if (storedLocale) return CATALOGS[storedLocale];
+  if (storedLocale) return storedLocale;
   const browserLocale = typeof navigator !== "undefined" ? navigator.language : undefined;
-  return CATALOGS[resolveLocale(browserLocale)];
+  return resolveLocale(browserLocale);
 }
 
-const catalog = getActiveCatalog();
+const catalog: MessageCatalog = await CATALOGS[getActiveLocale()]();
 const pluralRules = new Intl.PluralRules(catalog.locale);
 
 function getStepDirectionLabel(direction: SuppressStepDirection, centerOut: boolean): string {

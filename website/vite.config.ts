@@ -26,6 +26,11 @@ export default defineConfig({
               if (id.includes("/utif/")) return "tiff";
               return "vendor";
             },
+          }, {
+            // Startup code that lazy chunks also import stays in one chunk instead of many small ones.
+            name: "app",
+            test: /\/src\//,
+            minShareCount: 2,
           }],
         },
       },
