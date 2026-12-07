@@ -372,7 +372,7 @@ export const PanelCustomColors = memo(function PanelCustomColors({
         </span>
       ),
       block: blockDisplayMode === "names" ? (
-        <div className="flex items-center gap-0.5 min-w-0 h-6">
+        <div key="block" className="flex items-center gap-0.5 min-w-0 h-6">
           <select
             className="bg-input border border-border rounded px-1 h-6 text-[11px] font-mono text-foreground min-w-0 flex-1"
             value={isBaseRow ? (selectedIsListedCustomBlock ? selectedBlock : "") : selectedBlock}
@@ -402,7 +402,7 @@ export const PanelCustomColors = memo(function PanelCustomColors({
           </button>
         </div>
       ) : (
-        <div className="flex items-center gap-0.5 min-w-0 h-6">
+        <div key="block" className="flex items-center gap-0.5 min-w-0 h-6">
           <div
             className={`flex-1 flex items-center gap-0.5 h-6 min-w-0 px-0.5 ${
               textureCollapsed ? "justify-center overflow-x-hidden" : "block-options-scroll overflow-x-auto"
