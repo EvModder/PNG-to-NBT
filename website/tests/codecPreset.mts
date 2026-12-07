@@ -38,6 +38,7 @@ const standard: FullPreset = {
   suppressStepDirection: SuppressStepDirection.EastToWest, vsFillerLoadSpotDirection: SuppressStepDirection.NorthToSouth,
   minecraftVersion: "26.2", suppress2LayerLatePairsGap: 1, layerGap: 5,
   lightWaterDrop: 0, flatWaterDrop: 2, darkWaterDrop: 4, westEastSlopeRun: 1, westEastSlopeRise: 0,
+  partyMinHeight: false,
 };
 
 let roundTrips = 0;
@@ -315,6 +316,8 @@ const publishedFallbackBytes = Buffer.from("03a7260001096578616d706c653a61" + "0
 const publishedFallback = { ...empty, blockPreset: { name: "", selectedBlocks: { ...empty.blockPreset.selectedBlocks, 0: "example:a" },
   blockFallbacks: { 0: ["example:b"] } } };
 assert.deepEqual(await decodeFullPreset(raw(publishedFallbackBytes)), publishedFallback);
+await roundTrip({ ...empty, partyMinHeight: true });
+await roundTrip({ ...withFallbacks, partyMinHeight: true });
 
 // TEMP: published text URLs remain readable, but never restore their retired
 // import-policy setting or supply values for settings the old format omitted.
@@ -387,7 +390,7 @@ for (const malformed of ["", "r%%%", "zAAAA", "xAA", `${emptyEncoded}Z`, `${empt
 }
 for (const invalid of [
   { layerGap: -1 }, { flatWaterDrop: 0.5 }, { darkWaterDrop: Infinity }, { westEastSlopeRise: Number.MAX_SAFE_INTEGER },
-  { proPaletteSeed: undefined }, { buildMode: "unknown" }, { minecraftVersion: "unknown" },
+  { proPaletteSeed: undefined }, { partyMinHeight: undefined }, { buildMode: "unknown" }, { minecraftVersion: "unknown" },
   { blockPreset: { ...standard.blockPreset, name: "\ud800" } },
   { customColors: [{ r: 256, g: 0, b: 0, blocks: [] }] },
 ]) {

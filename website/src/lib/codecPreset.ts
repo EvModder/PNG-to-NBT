@@ -58,6 +58,7 @@ export interface SharedSettings {
   westEastSlopeEnabled: boolean;
   westEastSlopeRun: number;
   westEastSlopeRise: number;
+  partyMinHeight: boolean;
 }
 
 interface FullPreset extends SharedSettings {
@@ -217,6 +218,7 @@ const BOOLEAN_BITS: Record<BooleanKey, number> = {
   westEastSlopeEnabled: 16,
   suppressCenterOut: 32,
   keepSuppressExtras: 64,
+  partyMinHeight: 128,
 };
 const direction = enumCodec([
   SuppressStepDirection.EastToWest, SuppressStepDirection.WestToEast,

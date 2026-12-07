@@ -2259,6 +2259,7 @@ const Index = () => {
         if (decodedPreset.westEastSlopeEnabled !== undefined) setWestEastSlopeEnabled(decodedPreset.westEastSlopeEnabled);
         if (decodedPreset.westEastSlopeRun !== undefined) setWestEastSlopeRun(decodedPreset.westEastSlopeRun);
         if (decodedPreset.westEastSlopeRise !== undefined) setWestEastSlopeRise(decodedPreset.westEastSlopeRise);
+        if (decodedPreset.partyMinHeight !== undefined) setPartyMinHeight(decodedPreset.partyMinHeight);
       }
 
       if (decodedColorGrid) {
@@ -2556,6 +2557,7 @@ const Index = () => {
         westEastSlopeEnabled,
         westEastSlopeRun,
         westEastSlopeRise,
+        partyMinHeight,
       }),
     );
     if (includeImage && imageColorGrid && imageValid) {
@@ -2593,6 +2595,7 @@ const Index = () => {
     westEastSlopeEnabled,
     westEastSlopeRun,
     westEastSlopeRise,
+    partyMinHeight,
     imageColorGrid,
     imageValid,
   ]);
