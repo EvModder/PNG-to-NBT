@@ -13,6 +13,7 @@
  * - src/components/PanelColorBlockTable.tsx
  * - src/components/PresetFallbackDialog.tsx
  * - src/lib/codecPreset.ts
+ * - src/lib/codecPresetLegacy.ts
  * - src/lib/nbtExport.ts
  * - src/lib/presetFallbacks.ts
  * - src/lib/previewImageEdits.ts
@@ -39,6 +40,7 @@ export function getVersionedBlockName(block: string, dataVersion: number): strin
 // Callers:
 // - src/api/generateTile.ts
 // - src/components/PanelColorBlockTable.tsx
+// - src/lib/codecPresetLegacy.ts
 // - src/lib/nbtExport.ts
 export function isBlockAvailable(block: string, dataVersion: number): boolean {
   const id = blockId(block);

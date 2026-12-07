@@ -289,7 +289,7 @@ const emptyEncoded = await roundTrip(empty);
 const bytes = (await decodeUrlParamBytes(emptyEncoded.replace(/Z([012])/g, (_, digit) => "Z-_"[Number(digit)])))!;
 // Pin field/enum order, not mutable catalog positions or compressor-specific output.
 assert.equal(Buffer.from(bytes).toString("hex"),
-  "02a726" + "00".repeat(64) + "06000000000000000007000201050002040000");
+  "04a726" + "00".repeat(64) + "06000214000000000000000700020105000204000000");
 const compression = Object.getOwnPropertyDescriptor(globalThis, "CompressionStream");
 try {
   Object.defineProperty(globalThis, "CompressionStream", { configurable: true, value: undefined });
@@ -301,14 +301,20 @@ try {
 }
 const raw = (bytes: Uint8Array) => `r${Buffer.from(bytes).toString("base64url").replace(/[Z_-]/g, char => `Z${"Z-_".indexOf(char)}`)}`;
 
-// Format 3 fixture from the published encoder; literal blocks keep it independent of catalog order.
+// Format 1 counted blocks in its own catalog order, visible and hidden.
+const format1Blocks = { 7: "oak_leaves", 11: "bedrock", 28: "sniffer_egg" };
+const format1Tokens = BASE_COLORS.map((_, id) => ({ 7: "02", 11: "0d", 28: "28" })[id] ?? "00").join("");
+assert.deepEqual(await decodeFullPreset(raw(Buffer.from("01a72600" + format1Tokens + "00" + "06000000000000000007000201050002040000", "hex"))),
+  { ...empty, blockPreset: { name: "", selectedBlocks: { ...empty.blockPreset.selectedBlocks, ...format1Blocks } } });
+// Format 2 and 3 fixtures from the published encoders; literal blocks keep them independent of catalog order.
+assert.deepEqual(await decodeFullPreset(raw(Buffer.from("02a726" + "00".repeat(64) + "06000000000000000007000201050002040000", "hex"))), empty);
+// Their flag 0x80 marked an explicit growth cover after the fallback section.
+assert.deepEqual(await decodeFullPreset(raw(Buffer.from("03a726" + "00".repeat(64) + "860000000000000000070002010500020400000000", "hex"))), { ...empty, growthCover: "" });
 const publishedFallbackBytes = Buffer.from("03a7260001096578616d706c653a61" + "00".repeat(62)
   + "0600000000000000000700020105000204000001000101096578616d706c653a62", "hex");
 const publishedFallback = { ...empty, blockPreset: { name: "", selectedBlocks: { ...empty.blockPreset.selectedBlocks, 0: "example:a" },
   blockFallbacks: { 0: ["example:b"] } } };
 assert.deepEqual(await decodeFullPreset(raw(publishedFallbackBytes)), publishedFallback);
-const fallbackEncoded = await roundTrip(publishedFallback);
-assert.deepEqual(await decodeUrlParamBytes(fallbackEncoded.replace(/Z([012])/g, (_, digit) => "Z-_"[Number(digit)])), new Uint8Array(publishedFallbackBytes));
 
 // TEMP: published text URLs remain readable, but never restore their retired
 // import-policy setting or supply values for settings the old format omitted.
@@ -357,20 +363,20 @@ for (let length = 0; length < bytes.length; ++length) {
   assert.equal(await decodeFullPreset(raw(bytes.subarray(0, length))), null, `truncated at ${length}`);
 }
 const flagsOffset = 4 + BASE_COLORS.length + 1;
-for (const [offset, value] of [[0, 1], [0, 255], [1, 0], [2, 127], [3, 1], [4, 255], [flagsOffset, 128], [flagsOffset + 8, 255], [flagsOffset + 9, 255]]) {
+for (const [offset, value] of [[0, 1], [0, 255], [1, 0], [2, 127], [3, 1], [4, 255], [flagsOffset + 10, 255], [flagsOffset + 11, 255]]) {
   const corrupt = bytes.slice(); corrupt[offset] = value;
   assert.equal(await decodeFullPreset(raw(corrupt)), null, `corrupt offset ${offset}`);
 }
 assert.equal(await decodeFullPreset(raw(Uint8Array.from([...bytes, 0]))), null);
+// Flags are a varint; a bit no setting uses is rejected.
+assert.equal(await decodeFullPreset(raw(Uint8Array.from([...bytes.subarray(0, flagsOffset), 0x86, 0x80, 0x40, ...bytes.subarray(flagsOffset + 1)]))), null);
 const fallbackBytes = (await decodeUrlParamBytes(fallbackUrl.replace(/Z([012])/g, (_, digit) => "Z-_"[Number(digit)])))!;
 for (let length = 0; length < fallbackBytes.length; ++length) {
   assert.equal(await decodeFullPreset(raw(fallbackBytes.subarray(0, length))), null, `truncated fallback at ${length}`);
 }
-// Version 3 requires a nonempty, valid sparse fallback section.
-for (const suffix of [[], [0], [63], [1, 62, 1, 2], [1, 18, 0], [1, 18, 1, 0]]) {
-  const corrupt = Uint8Array.from([...bytes, ...suffix]);
-  corrupt[0] = 3;
-  assert.equal(await decodeFullPreset(raw(corrupt)), null);
+// The fallback section ends the payload and must be valid and sparse.
+for (const section of [[], [63], [1], [1, 62, 1, 2], [1, 18, 0], [1, 18, 1, 0]]) {
+  assert.equal(await decodeFullPreset(raw(Uint8Array.from([...bytes.subarray(0, -1), ...section]))), null);
 }
 // Invalid lengths, UTF-8, overlong and overflowing varints.
 for (const nameBytes of [[255, 255, 255, 255, 127], [128, 0], [1, 255], Array(9).fill(255)]) {

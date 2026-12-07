@@ -17,6 +17,7 @@
  * - src/data/i18n/en.ts
  * - src/data/i18n/es.ts
  * - src/lib/codecPreset.ts
+ * - src/lib/codecPresetLegacy.ts
  * - src/lib/fillerRules.ts
  * - src/lib/generationPolicy.ts
  * - src/lib/messages.ts
@@ -32,6 +33,7 @@
 // - src/data/i18n/en.ts
 // - src/data/i18n/es.ts
 // - src/lib/codecPreset.ts
+// - src/lib/codecPresetLegacy.ts
 // - src/lib/fillerRules.ts
 // - src/lib/generationPolicy.ts
 // - src/lib/messages.ts

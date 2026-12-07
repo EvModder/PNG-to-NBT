@@ -20,6 +20,7 @@
  * - src/lib/blockId.ts
  * - src/lib/codecColorGrid.ts
  * - src/lib/codecPreset.ts
+ * - src/lib/codecPresetLegacy.ts
  * - src/lib/colorGridAnalysis.ts
  * - src/lib/colorGridParsing.ts
  * - src/lib/colorGridParsingCore.ts
@@ -126,6 +127,7 @@ export type ColorGrid = ShadedColorRef[][];
 // - src/data/presets.ts
 // - src/lib/blockId.ts
 // - src/lib/codecPreset.ts
+// - src/lib/codecPresetLegacy.ts
 // - src/lib/colorGridParsing.ts
 // - src/lib/colorGridParsingCore.ts
 // - src/lib/tileParsingWorkerClient.ts

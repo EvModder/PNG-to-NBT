@@ -6,6 +6,7 @@
  * Callers:
  * - src/lib/codecColorGrid.ts
  * - src/lib/codecPreset.ts
+ * - src/lib/codecPresetLegacy.ts
  */
 const RAW_PREFIX = "r";
 const PACKED_PREFIX = "p";
@@ -169,6 +170,7 @@ export async function encodeUrlParamBytes(bytes: Uint8Array): Promise<string> {
 // Callers:
 // - src/lib/codecColorGrid.ts
 // - src/lib/codecPreset.ts
+// - src/lib/codecPresetLegacy.ts
 export async function decodeUrlParamBytes(encoded: string): Promise<Uint8Array | null> {
   if (!encoded || encoded.length > 1 + Math.ceil(MAX_PAYLOAD_BYTES / 3) * 4) return null;
   try {

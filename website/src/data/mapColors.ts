@@ -17,7 +17,7 @@
  * - src/data/presets.ts
  * - src/lib/blockId.ts
  * - src/lib/codecColorGrid.ts
- * - src/lib/codecPreset.ts
+ * - src/lib/codecPresetLegacy.ts
  * - src/lib/colorGridAnalysis.ts
  * - src/lib/colorGridParsingCore.ts
  * - src/lib/fillerRules.ts
@@ -130,7 +130,7 @@ export const WATER_BASE_INDEX = 12;
 // - src/data/presets.ts
 // - src/lib/blockId.ts
 // - src/lib/codecColorGrid.ts
-// - src/lib/codecPreset.ts
+// - src/lib/codecPresetLegacy.ts
 // - src/lib/colorGridParsingCore.ts
 // - src/lib/fillerRules.ts
 // - src/lib/generationPolicy.ts
