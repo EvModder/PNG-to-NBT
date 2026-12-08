@@ -29,7 +29,7 @@ import { BASE_COLORS, TRANSPARENCY_BASE_INDEX, WATER_BASE_INDEX } from "@/data/m
 import { getShadedRgb, packRgb, unpackRgb, MAP_SIZE, TRANSPARENT_COLOR } from "@/utils/color";
 import { PaletteNoticeKind, type PaletteNotice } from "@/types/paletteNotice";
 import { Shade, type ColorGrid, type ColorRgb, type ShadedColorRef } from "@/types/color";
-import { FlatModeBehavior, PixelParity, type ColorFrequencyMap, type ColorGridStats } from "@/lib/colorGridAnalysis";
+import { FlatModeBehavior, getPixelParity, PixelParity, type ColorFrequencyMap, type ColorGridStats } from "@/lib/colorGridAnalysis";
 import { getColorGridCacheKey } from "@/utils/colorGridKey";
 import { findMatchingBaseColorIndex } from "@/utils/customColors";
 import { getColorRefKey, type ColorRefKey } from "@/lib/colorRefs";
@@ -366,12 +366,9 @@ export function scanImageRegionToColorGrid(
             flatModeInvalid = true;
             break;
         }
-        if (countsTowardVoidParity && z > 0 && !color.isCustom && color.id !== WATER_BASE_INDEX) {
-          if (PixelParity.Recessive === (((x + (z - 1)) & 1) === 0 ? PixelParity.Recessive : PixelParity.Dominant)) {
-            ++voidShadowStats.recessive;
-          } else {
-            ++voidShadowStats.dominant;
-          }
+        if (countsTowardVoidParity) {
+          if (getPixelParity(x, z - 1) === PixelParity.Recessive) ++voidShadowStats.recessive;
+          else ++voidShadowStats.dominant;
         }
       }
     }

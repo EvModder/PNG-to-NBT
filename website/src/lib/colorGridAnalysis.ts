@@ -105,6 +105,7 @@ export enum FlatModeBehavior {
 }
 
 // Callers:
+// - src/lib/colorGridParsingCore.ts
 // - src/lib/shapeBlocks.ts
 // - src/lib/shapeBlocksStaircase.ts
 // - src/lib/shapeBlocksSuppress.ts

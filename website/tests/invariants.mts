@@ -14,10 +14,11 @@ import {
 } from "@/data/defaultSettings";
 import { BASE_COLORS, WATER_BASE_INDEX } from "@/data/mapColors";
 import { CRUBTECH_PRESET_NAME, getBuiltinPreset } from "@/data/presets";
-import { MAP_SIZE, TRANSPARENT_COLOR } from "@/utils/color";
+import { MAP_SIZE, TRANSPARENT_COLOR, unpackRgb } from "@/utils/color";
 import { getBuildModeDownloadSuffix } from "@/utils/conversion";
 import { BuildMode, FillerRole, SuppressStepDirection, type FillerAssignment } from "@/types/conversion";
-import { requiresTwoLayerLateShading, type WaterDrops } from "@/lib/colorGridAnalysis";
+import { computeColorGridStats, requiresTwoLayerLateShading, type WaterDrops } from "@/lib/colorGridAnalysis";
+import { buildCustomShadeLookup, getBaseColorLookup, scanImageRegionToColorGrid } from "@/lib/colorGridParsingCore";
 import { convertToCrubTechLayerSplitNbtEntries, convertToNbt } from "@/lib/nbtExport";
 import { buildFillerAssignmentMap, createFillerAssignments, getSupportModeFillerRoles, isCoralSupportValid } from "@/lib/fillerRules";
 import { buildSuppressLoadSpotMarkers } from "@/lib/suppressLoadMarkers";
@@ -3127,6 +3128,24 @@ function assertPlacementWarnings(): void {
   } finally { delete releases.future; }
 }
 
+// An upload is scanned in one pass; a shared link and the API analyse the finished grid. Both must describe an image alike.
+function assertUploadStatsMatchGridStats(): void {
+  const baseLookup = getBaseColorLookup();
+  const customLookup = buildCustomShadeLookup([{ r: 1, g: 2, b: 3, blocks: [] }, { r: 200, g: 10, b: 90, blocks: [] }]);
+  const colors = [...baseLookup.keys(), ...Array.from({ length: 20 }, () => [...customLookup.keys()]).flat()];
+  let seed = 1;
+  const next = (limit: number) => ((seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff) >>> 8) % limit;
+  for (const transparentOneIn of [0, 3, 12]) {
+    const data = new Uint8ClampedArray(MAP_SIZE * MAP_SIZE * 4);
+    for (let i = 0; i < data.length; i += 4) {
+      if (!transparentOneIn || next(transparentOneIn)) data.set([...unpackRgb(colors[next(colors.length)]), 255], i);
+    }
+    const scan = scanImageRegionToColorGrid({ width: MAP_SIZE, height: MAP_SIZE, data } as ImageData, 0, 0, baseLookup, customLookup);
+    const { colorFrequencyMap: _scanned, ...actual } = scan.imageStats;
+    const { colorFrequencyMap: _analysed, ...expected } = computeColorGridStats(scan.colorGrid);
+    assert.deepEqual(actual, expected, "An upload's shade and void-shadow statistics must match those of its color grid");
+  }
+}
 
 async function main(): Promise<number> {
   const [suite, ...extra] = process.argv.slice(2);
@@ -3169,6 +3188,7 @@ async function main(): Promise<number> {
   assertZipMetadata();
   assertPartyMinHeight();
   assertWorldMinYShading();
+  assertUploadStatsMatchGridStats();
   assertWorldMinYRegroupingIsListed();
   await assertSharedSupportMaterialCounts();
   assertVsSparseMarkerInvariants();
