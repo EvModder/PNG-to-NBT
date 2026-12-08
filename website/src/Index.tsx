@@ -2301,10 +2301,13 @@ const Index = () => {
       const decodedColorGrid = encodedImage ? await decodeColorGrid(encodedImage) : null;
       if (cancelled) return;
 
-      if (encodedPreset !== null && !decodedPreset) {
+      if (encodedPreset !== null || encodedImage !== null) {
         const url = new URL(window.location.href);
         url.searchParams.delete("preset");
+        url.searchParams.delete("image");
         window.history.replaceState(window.history.state, "", url);
+      }
+      if (encodedPreset !== null && !decodedPreset) {
         alert(messages.presets.invalidUrlAlert);
         return;
       }
