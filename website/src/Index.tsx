@@ -311,8 +311,11 @@ type AnalysisProgress = {
 };
 type TileAnalysisPhase = "generating" | "joining" | "fillerAnalysis";
 
-// One array for every preset without custom colors, so that effects keyed on them do not rerun each render.
+// One array for every preset without custom colors, and for an image not yet parsed or analysed,
+// so that effects keyed on them do not rerun each render.
 const EMPTY_CUSTOM_COLORS: ColorRgb[] = [];
+const EMPTY_PARSED_TILES: ParsedColorGridTile[] = [];
+const EMPTY_TILE_GEOMETRY_ANALYSES: TileGeometryAnalysis[] = [];
 const EMPTY_USED_SHADES_BY_COLOR_KEY = new Map<ColorRefKey, Set<Shade>>();
 const EMPTY_USED_COLOR_KEYS = new Set<ColorRefKey>();
 const EMPTY_FILLER_ROLE_COUNTS = new Map<FillerRole, number>();
@@ -868,7 +871,7 @@ const Index = () => {
     [decodedColorGrid, customColors],
   );
   const parsedImageSet = decodedImageSet ?? parsedImageSetState;
-  const parsedTiles = parsedImageSet?.tiles ?? [];
+  const parsedTiles = parsedImageSet?.tiles ?? EMPTY_PARSED_TILES;
   const joinedSelection = useMemo(() => getJoinedSelection(
     selectedTileIndices.length > 0 ? parsedTiles.filter((_, index) => selectedTileIndices.includes(index)) : parsedTiles,
   ), [parsedTiles, selectedTileIndices]);
@@ -1682,7 +1685,7 @@ const Index = () => {
     hasMultipleTiles,
     flatSuppressStepsEnabled,
   ]);
-  const tileGeometryAnalyses = analysisResult?.tileGeometryAnalyses ?? [];
+  const tileGeometryAnalyses = analysisResult?.tileGeometryAnalyses ?? EMPTY_TILE_GEOMETRY_ANALYSES;
   const tileBaseAnalyses = tileGeometryAnalyses;
   const aggregateFillerRoleCounts = analysisResult?.aggregateFillerRoleCounts ?? EMPTY_FILLER_ROLE_COUNTS;
   const hasVoidShadow = voidShadowSummary.hasAnyVoidShadow;
