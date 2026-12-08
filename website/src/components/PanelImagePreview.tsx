@@ -788,12 +788,13 @@ export function PanelImagePreview({
                     };
                     update(value);
                     const onMove = (event: PointerEvent) => update(valFromEvent(event));
-                    const onUp = () => {
+                    // Fires after pointerup and pointercancel alike.
+                    const onRelease = () => {
                       element.removeEventListener("pointermove", onMove);
-                      element.removeEventListener("pointerup", onUp);
+                      element.removeEventListener("lostpointercapture", onRelease);
                     };
                     element.addEventListener("pointermove", onMove);
-                    element.addEventListener("pointerup", onUp);
+                    element.addEventListener("lostpointercapture", onRelease);
                   }}
                 >
                   <div className="absolute top-1/2 -translate-y-1/2 left-0 right-0 h-1 rounded bg-border" />
