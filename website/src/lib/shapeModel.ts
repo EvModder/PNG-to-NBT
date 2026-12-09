@@ -7,7 +7,6 @@
  * - NO_SUPPORT_FLOORS
  * - isWithinShapeBounds()
  * - resolveShapeColorBlockName()
- * - resolveShapeFiller()
  * - createShapeResolver()
  *
  * Callers:
@@ -33,7 +32,6 @@ import { MAP_SIZE } from "@/utils/color";
 import { normalizeBlockId, resolveAssignedColorBlock, resolveExportBlockName, type ColorBlockSelections } from "@/lib/blockId";
 
 // Callers:
-// - src/lib/nbtExport.ts
 // - src/lib/placementWarnings.ts
 //
 // The block a color cell places: its assigned block, or for filler-role cells the
@@ -99,18 +97,6 @@ function pickShapeFiller(
 
 // Callers:
 // - src/lib/nbtExport.ts
-export function resolveShapeFiller(
-  part: ShapePart,
-  coord: number,
-  roles: readonly FillerRole[],
-  options: ColorBlockSelections,
-  assignments: Map<FillerRole, string>,
-): ShapeFiller | null {
-  return pickShapeFiller(roles, options, assignments, () => getSupportedBlockAbove(part, coord, options, assignments));
-}
-
-// Callers:
-// - src/lib/nbtExport.ts
 // - src/lib/placementWarnings.ts
 // - src/lib/previewImageEdits.ts
 // - src/lib/shapeAnalysis.ts
@@ -163,19 +149,6 @@ export function parseShapeCoordKey(key: ShapeCoordKey): [number, number, number]
   return [x, y, z];
 }
 
-function getSupportedBlockAbove(
-  part: ShapePart,
-  coord: number,
-  options: ColorBlockSelections,
-  fillerAssignments: Map<FillerRole, string>,
-): string | null {
-  // One Y step spans the packed Z range; no coordinate decoding is needed.
-  const above = part.cells.get(coord + SHAPE_COORD_Z_SIZE);
-  if (!above) return null;
-  if (isShapeColorCell(above)) return resolveShapeColorBlockName(above, options, fillerAssignments);
-  return pickAssignedFillerName(above, fillerAssignments);
-}
-
 function pickAssignedFillerName(roles: readonly FillerRole[], fillerAssignments: Map<FillerRole, string>): string | null {
   // Assignment order also determines which filler wins during export.
   for (const role of fillerAssignments.keys()) {
@@ -189,6 +162,7 @@ function pickAssignedFillerName(roles: readonly FillerRole[], fillerAssignments:
 const ROLE_BITS = Object.fromEntries(Object.values(FillerRole).map((role, bit) => [role, 1 << bit])) as Record<FillerRole, number>;
 
 // Callers:
+// - src/lib/nbtExport.ts
 // - src/lib/placementWarnings.ts
 // - src/lib/shapeAnalysis.ts
 //
@@ -222,6 +196,7 @@ export function createShapeResolver(options: ColorBlockSelections, assignments: 
   };
   // The block that a support at this position holds up.
   const held = (part: ShapePart, coord: number): string | null => {
+    // One Y step spans the packed Z range; no coordinate decoding is needed.
     const above = part.cells.get(coord + SHAPE_COORD_Z_SIZE);
     if (!above) return null;
     if (isShapeColorCell(above)) return color(above);
@@ -230,7 +205,7 @@ export function createShapeResolver(options: ColorBlockSelections, assignments: 
     if (name === undefined) assignedNames.set(mask, name = pickAssignedFillerName(above, assignments));
     return name;
   };
-  // resolveShapeFiller()
+  // The filler that a cell with these roles places.
   const filler = (part: ShapePart, coord: number, roles: readonly FillerRole[]): ShapeFiller | null => {
     const mask = getMask(roles);
     const byHeld = fillersByHeld.get(mask);

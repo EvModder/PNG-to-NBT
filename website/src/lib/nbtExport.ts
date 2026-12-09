@@ -35,8 +35,7 @@ import {
   NO_SUPPORT_FLOORS,
   parseShapeCoordKey,
   toShapeCoordKey,
-  resolveShapeColorBlockName,
-  resolveShapeFiller,
+  createShapeResolver,
 } from "./shapeModel";
 import { buildSuppressLoadSpotMarkers } from "./suppressLoadMarkers";
 import { appendSuppressClearanceMarkers } from "./suppressClearance";
@@ -281,10 +280,9 @@ function resolveExportShapeColorBlockName(
   y: number,
   z: number,
   waterTopYByColumn: ReadonlyMap<number, number>,
-  options: ExportOptions,
-  fillerAssignments: ReadonlyMap<FillerRole, string>,
+  resolver: ReturnType<typeof createShapeResolver>,
 ): string | null {
-  const blockName = resolveShapeColorBlockName(color, options, fillerAssignments);
+  const blockName = resolver.color(color);
   if (!blockName) return null;
   if (color.isCustom || color.id !== WATER_BASE_INDEX) return blockName;
 
@@ -299,11 +297,12 @@ function materializePart(part: ShapePart, options: ExportOptions, supportFloorYs
   const resolved: PaletteSourceBlock[] = [];
   const fillerAssignments = buildFillerAssignmentMap(options.fillerAssignments);
   const waterTopYByColumn = getWaterColumnTopY(part);
+  const colors = createShapeResolver(options, fillerAssignments);
 
   for (const [coord, cell] of part.cells) {
     if (!isShapeColorCell(cell)) continue;
     const [x, y, z] = parseShapeCoordKey(coord);
-    const blockName = resolveExportShapeColorBlockName(cell, x, y, z, waterTopYByColumn, options, fillerAssignments);
+    const blockName = resolveExportShapeColorBlockName(cell, x, y, z, waterTopYByColumn, colors);
     if (!blockName) continue;
     resolved.push({ x, y, z, blockName });
   }
@@ -315,11 +314,13 @@ function materializePart(part: ShapePart, options: ExportOptions, supportFloorYs
       if (fillerAssignments.has(role)) fillerAssignments.set(role, CRUBTECH_NOOBLINE_FILLER_BLOCK);
     }
   }
+  // A resolver of its own, since it keeps what it resolved with the assignments before that change.
+  const fillers = createShapeResolver(options, fillerAssignments);
   for (const [coord, cell] of part.cells) {
     if (!isShapeFillerCell(cell)) continue;
     const [x, y, z] = parseShapeCoordKey(coord);
     if (!isWithinShapeBounds({ x, y, z }, part.bounds, supportFloorYs)) continue;
-    const filler = resolveShapeFiller(part, coord, cell, options, fillerAssignments);
+    const filler = fillers.filler(part, coord, cell);
     if (!filler?.blockName) continue;
     resolved.push({ x, y, z, blockName: filler.blockName, paletteRole: getExportPaletteRoleForFiller(filler.role) });
   }
@@ -639,11 +640,11 @@ export function getExportHeight(shape: GeneratedShape, options: ExportOptions): 
   }
   // Same blocks as materializePart(), without building them: a large joined map has millions.
   const slope = getWestEastSlope(options);
-  const fillerAssignments = buildFillerAssignmentMap(options.fillerAssignments);
+  const resolver = createShapeResolver(options, buildFillerAssignmentMap(options.fillerAssignments));
   let min = Infinity, max = -Infinity;
   for (const part of shape.parts) {
     for (const [coord, cell] of part.cells) {
-      if (!isShapeColorCell(cell) || !resolveShapeColorBlockName(cell, options, fillerAssignments)) continue;
+      if (!isShapeColorCell(cell) || !resolver.color(cell)) continue;
       const [x, baseY] = parseShapeCoordKey(coord);
       const y = baseY + (slope?.(x) ?? 0);
       if (y < min) min = y;
@@ -657,7 +658,7 @@ export function getExportHeight(shape: GeneratedShape, options: ExportOptions): 
       const y = baseY + (slope?.(x) ?? 0);
       // Resolving a filler is the costly step, and only one outside the range can extend it.
       if ((y >= min && y <= max) || !isWithinShapeBounds({ x, y: baseY, z }, part.bounds, supportFloorYs)
-        || !resolveShapeFiller(part, coord, cell, options, fillerAssignments)?.blockName) continue;
+        || !resolver.filler(part, coord, cell)?.blockName) continue;
       if (y < min) min = y;
       if (y > max) max = y;
     }
