@@ -14,8 +14,6 @@
 /website/dist/
 /website/node_modules/
 *.tsbuildinfo
-# Meh, maybe should publish it
-bun.lock
 package-lock.json
 
 # Environment crap

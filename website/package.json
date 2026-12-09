@@ -41,21 +41,21 @@
     "build:block-icons": "python3 ../scripts/generate-stateful-icon-overrides.py && node ../scripts/build-block-icon-files.mjs && python3 ../scripts/postprocess-block-icon-files.py && python3 ../scripts/render-shulker-icons.py && python3 ../scripts/build-icon-atlases.py"
   },
   "dependencies": {
-    "lucide-react": "^1.88.0",
+    "lucide-react": "^1.90.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "utif": "^3.1.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@types/utif": "^3.0.6",
     "@vitejs/plugin-react": "^6.3.1",
-    "playwright": "^1.65.2",
+    "playwright": "^1.66.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
-    "vite": "^8.4.1"
+    "vite": "^8.4.2"
   }
 }
