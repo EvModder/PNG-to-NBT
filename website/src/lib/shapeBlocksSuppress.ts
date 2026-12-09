@@ -409,6 +409,10 @@ export function buildStepPhaseBlocks(
   grounded?: GroundedPixels,
 ): ShapeBlockSet {
   const belowPlatformWater = waterDrops !== undefined;
+  // The rows that can hold this phase's pixels, north to south: a phase stepping along Z includes only its own rows.
+  const scanZ = currentSpec.axis === "z"
+    ? currentSpec.lines.filter(z => z >= 1 && z < MAP_SIZE).toSorted((a, b) => a - b)
+    : Array.from({ length: MAP_SIZE - 1 }, (_, index) => index + 1);
   const stepBlocks: ShapeBlock[] = [];
   const loweredWaterBlocks: ShapeBlock[] = [];
   const occupied = new Set<ShapeCoordKey>();
@@ -475,7 +479,7 @@ export function buildStepPhaseBlocks(
     for (const x of scanX) {
       if (x < 0 || x >= MAP_SIZE) continue;
       if (mixedColumnHeights?.has(x) || skipLines?.has(x)) continue;
-      for (let z = 1; z < MAP_SIZE; ++z) {
+      for (const z of scanZ) {
         if (!currentSpec.includeAt(x, z) || getPixelParity(x, z) !== shadedParity) continue;
         const color = colorGrid[x][z];
         const northZ = z - 1;
@@ -498,7 +502,7 @@ export function buildStepPhaseBlocks(
     const scanX = currentSpec.axis === "x" ? currentSpec.lines : Array.from({ length: MAP_SIZE }, (_, index) => index);
     for (const x of scanX) {
       if (x < 0 || x >= MAP_SIZE) continue;
-      for (let z = 1; z < MAP_SIZE; ++z) {
+      for (const z of scanZ) {
         if (!currentSpec.includeAt(x, z) || getPixelParity(x, z) !== waterParity) continue;
         const color = colorGrid[x][z];
         if (!isWaterColor(color)) continue;
@@ -515,7 +519,7 @@ export function buildStepPhaseBlocks(
     const scanX = currentSpec.axis === "x" ? currentSpec.lines : Array.from({ length: MAP_SIZE }, (_, index) => index);
     for (const x of scanX) {
       if (x < 0 || x >= MAP_SIZE) continue;
-      for (let z = 1; z < MAP_SIZE; ++z) {
+      for (const z of scanZ) {
         if (!currentSpec.includeAt(x, z) || !currentSpec.includeAt(x, z - 1)) continue;
         const color = colorGrid[x][z];
         const north = colorGrid[x][z - 1];
@@ -529,8 +533,9 @@ export function buildStepPhaseBlocks(
     if (currentSpec.axis !== "z") return;
     const northWaterHeight = (x: number, z: number) => !belowPlatformWater && isWaterColor(colorGrid[x][z])
       ? getWaterDepth(colorGrid[x][z].shade, x, z) - 1 : 0;
+    const southToNorth = scanZ.toReversed();
     for (let x = 0; x < MAP_SIZE; ++x) {
-      for (let z = MAP_SIZE - 1; z >= 1; --z) {
+      for (const z of southToNorth) {
         if (!currentSpec.includeAt(x, z)) continue;
         const color = colorGrid[x][z];
         if (isTransparentColor(color) || isWaterColor(color)) continue;
@@ -550,7 +555,7 @@ export function buildStepPhaseBlocks(
     }
 
     for (let x = 0; x < MAP_SIZE; ++x) {
-      for (let z = 1; z < MAP_SIZE; ++z) {
+      for (const z of scanZ) {
         if (!currentSpec.includeAt(x, z)) continue;
         const color = colorGrid[x][z];
         if (isTransparentColor(color) || isWaterColor(color) || color.shade === Shade.Dark) continue;
