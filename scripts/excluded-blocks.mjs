@@ -6,13 +6,11 @@
  *
  * Callers:
  * - scripts/audit-mapcolors.mjs
- * - scripts/build-block-icon-files.mjs
  */
 // These blocks are absent even from the excluded-block UI and icon atlas.
 // Audited against Java 26.3 Blocks/BlockIds and the blocks' survival/update rules.
 // Callers:
 // - scripts/audit-mapcolors.mjs
-// - scripts/build-block-icon-files.mjs
 export const OMITTED_BLOCK_PATTERNS = [
   /^sniffer_egg$/, // Scheduled hatching cannot be stopped by darkness, covers or missing support.
   /^(cactus|sugar_cane)$/, // Substrate, clearance and hydration requirements outweigh their utility.
@@ -50,7 +48,6 @@ export const OMITTED_BLOCK_PATTERNS = [
 
 // Callers:
 // - scripts/audit-mapcolors.mjs
-// - scripts/build-block-icon-files.mjs
 export const EXCLUDED_BLOCK_PATTERNS = [
   /_shelf$/,
   /_sapling$/,
@@ -173,7 +170,6 @@ const EXCLUDED_BLOCK_IDS_UNOBTAINABLE = new Set([
 
 // Callers:
 // - scripts/audit-mapcolors.mjs
-// - scripts/build-block-icon-files.mjs
 export const EXCLUDED_BLOCK_IDS = new Set([
   ...EXCLUDED_BLOCK_IDS_OBTAINABLE_INTENTIONAL,
   ...EXCLUDED_BLOCK_IDS_UNOBTAINABLE,

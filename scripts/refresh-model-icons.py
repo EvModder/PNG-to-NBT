@@ -4,7 +4,6 @@
 Usage: python3 scripts/refresh-model-icons.py CLIENT.jar BLOCK_ID [BLOCK_ID ...]
 Then run: python3 scripts/build-icon-atlases.py
 Uses vanilla UVs/model bounds for flat icons, not inventory perspective rendering.
-Run after the legacy icon postprocessor, which approximates block geometry.
 """
 import argparse
 from functools import cache
@@ -19,7 +18,7 @@ from PIL import Image, ImageChops
 
 ROOT = Path(__file__).resolve().parents[1]
 NEAREST = Image.Resampling.NEAREST
-# Match the Mushroom Fields grass tint used by the legacy icon postprocessor.
+# The Mushroom Fields grass tint, as in the icons made before this script.
 GRASS_TINT = (0x55, 0xC9, 0x3F, 255)
 WATER_TINT = (0x3F, 0x76, 0xE4)
 

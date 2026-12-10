@@ -11,7 +11,7 @@ const contract = await readFile(resolve(import.meta.dirname, "../src/api/contrac
 assert.equal(await readFile(resolve(dist, "api.d.ts"), "utf8"), contract, "Published declarations must match the contract");
 const optionNames = [...contract.split("export interface GenerationOptions {")[1].split("\n}")[0]
   .matchAll(/^  (\w+)\?:/gm)].map(match => match[1]).sort();
-const mime = { ".js": "text/javascript", ".html": "text/html", ".css": "text/css", ".png": "image/png" };
+const mime = { ".js": "text/javascript", ".html": "text/html", ".css": "text/css", ".png": "image/png", ".webp": "image/webp" };
 const host = createServer(async (request, response) => {
   const pathname = new URL(request.url, "http://localhost").pathname;
   const relative = pathname.replace(/^\/PNG-to-NBT\//, "") || "index.html";
@@ -29,7 +29,7 @@ const apiOrigin = `http://127.0.0.1:${host.address().port}`;
 const callerOrigin = `http://127.0.0.1:${caller.address().port}`;
 
 try {
-  for (const name of (process.env.BROWSERS ?? "chromium,webkit").split(",")) {
+  await Promise.all((process.env.BROWSERS ?? "chromium,webkit").split(",").map(async name => {
     const engine = { chromium, webkit }[name];
     const browser = await engine.launch();
     try {
@@ -364,7 +364,7 @@ try {
       console.log(`${name}: worker startup/send/crash recovery, documentation coverage, links, responsive widths and literal quick-start passed.`);
     }
     finally { await browser.close(); }
-  }
+  }));
 }
 finally {
   host.closeAllConnections(); caller.closeAllConnections();

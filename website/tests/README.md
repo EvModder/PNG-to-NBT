@@ -102,14 +102,16 @@ Worker checks:
 ```bash
 bun run test:workers
 bun run test:geometry-browser
+bun run test:recovery-browser
 ```
 
-Checks pool scheduling/failure recovery and compares reused-worker geometry with
-fresh calculations in Chromium and WebKit.
+Checks pool scheduling/failure recovery, compares reused-worker geometry with
+fresh calculations, and interrupts queued geometry and parsing jobs, in Chromium
+and WebKit.
 
 Schematic height checks:
 ```bash
-bun tests/exportHeight.mts
+bun run test:height
 ```
 
 Compares the reported height with exported NBT dimensions, including split

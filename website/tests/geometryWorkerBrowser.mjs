@@ -5,7 +5,7 @@ import { chromium, webkit } from "playwright";
 const server = await createServer({ server: { host: "127.0.0.1", port: 0 }, logLevel: "error" });
 await server.listen();
 try {
-  for (const [name, engine] of Object.entries({ chromium, webkit })) {
+  await Promise.all(Object.entries({ chromium, webkit }).map(async ([name, engine]) => {
     const browser = await engine.launch();
     try {
       const page = await browser.newPage();
@@ -90,6 +90,6 @@ try {
       console.log(`${name}: ${results} cached-worker/fresh comparisons passed across modes, base/final interleaving, water, transparency, custom colors, directions, spacing and eviction.`);
     }
     finally { await browser.close(); }
-  }
+  }));
 }
 finally { await server.close(); }

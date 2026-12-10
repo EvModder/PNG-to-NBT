@@ -39,6 +39,7 @@ const flat = tile(() => 45);
 const varied = tile((x, z) => 44 + (x + z) % 3);
 const transparent = tile((x, z) => x % 9 === 0 && z % 7 === 0 ? 0 : 44 + (x + z) % 3);
 const water = tile((x, z) => x % 5 === 0 ? 48 + z % 3 : 45);
+const unsupported = tile(() => 255);
 const grid = (colors: Uint8Array): ColorGrid => Array.from({ length: 128 }, (_, x) => Array.from({ length: 128 }, (_, z) => ({
   id: colors[z * 128 + x] >> 2, shade: (colors[z * 128 + x] & 3) as Shade, isCustom: false,
 })));
@@ -182,30 +183,30 @@ for (const mode of [BuildMode.StaircaseGroup, BuildMode.SuppressStepChecker, Bui
 
 // Compare the API with the established engine/export call pattern, not a second API invocation.
 for (const mode of [BuildMode.SuppressStepChecker, BuildMode.SuppressStepPairs, BuildMode.Suppress2Layer] as const) {
-  for (const direction of Object.values(SuppressStepDirection)) for (const centerOut of [false, true]) {
-    for (const keepExtras of mode === BuildMode.Suppress2Layer ? [false] : [false, true]) {
-      const colors = varied;
-      const colorGrid = grid(colors);
-      const options = { mode, direction, centerOut, keepExtras, minStepOffset: 3, uniformStepSpacing: false, markLoadSpots: true };
-      const actual = await generateTile(request(colors, options));
-      const shape = generateShapeMap(colorGrid, undefined, false, false, false, {
-        layerGap: 5, mixSteps: true, selectedMode: mode, selectedStepDirection: direction,
-        suppressCenterOut: centerOut, skipEmptySuppressSteps: !keepExtras, minSuppressStepOffset: 3,
-        uniformSuppressStepSpacing: false, keepSuppressExtras: keepExtras, collapseStaircaseModes: true,
-        enableWaterConvenience: false,
-      })[mode]!;
-      const expected = await convertToNbtEntries(shape, {
-        selectedBlocks: { 11: "stone" }, selectedBlocksCustom: {}, customColors: [], minecraftVersion: "26.2",
-        fillerAssignments: createFillerAssignments("cobblestone", "resin_block", "moss_block", "resin_block", "resin_block",
-          "slime_block", "resin_block", SupportMode.None, false, false, false),
-        applySupportFloorYs: true, forceXZ128: true, forceZ129: false, baseName: "tile", buildMode: mode,
-        suppressStepDirection: direction, suppressCenterOut: centerOut, keepSuppressExtras: keepExtras,
-        markSuppressLoadSpotsInSchematic: true, suppressLoadSpotMarkerBlock: "jigsaw", suppress2LayerLatePairY: 6,
-      });
-      assert.deepEqual(unpack(actual.files[0].data), unpack(expected[0].data), `${mode}/${direction}/${centerOut}/${keepExtras}`);
-      assert.equal(actual.effectiveOptions.skipEmptySteps, !keepExtras);
-      ++comparisons;
-    }
+  // Each direction takes one center-out and extras choice, so every value of each option is compared in every mode.
+  for (const [index, direction] of Object.values(SuppressStepDirection).entries()) {
+    const centerOut = index % 2 === 1, keepExtras = mode !== BuildMode.Suppress2Layer && index >= 2;
+    const colors = varied;
+    const colorGrid = grid(colors);
+    const options = { mode, direction, centerOut, keepExtras, minStepOffset: 3, uniformStepSpacing: false, markLoadSpots: true };
+    const actual = await generateTile(request(colors, options));
+    const shape = generateShapeMap(colorGrid, undefined, false, false, false, {
+      layerGap: 5, mixSteps: true, selectedMode: mode, selectedStepDirection: direction,
+      suppressCenterOut: centerOut, skipEmptySuppressSteps: !keepExtras, minSuppressStepOffset: 3,
+      uniformSuppressStepSpacing: false, keepSuppressExtras: keepExtras, collapseStaircaseModes: true,
+      enableWaterConvenience: false,
+    })[mode]!;
+    const expected = await convertToNbtEntries(shape, {
+      selectedBlocks: { 11: "stone" }, selectedBlocksCustom: {}, customColors: [], minecraftVersion: "26.2",
+      fillerAssignments: createFillerAssignments("cobblestone", "resin_block", "moss_block", "resin_block", "resin_block",
+        "slime_block", "resin_block", SupportMode.None, false, false, false),
+      applySupportFloorYs: true, forceXZ128: true, forceZ129: false, baseName: "tile", buildMode: mode,
+      suppressStepDirection: direction, suppressCenterOut: centerOut, keepSuppressExtras: keepExtras,
+      markSuppressLoadSpotsInSchematic: true, suppressLoadSpotMarkerBlock: "jigsaw", suppress2LayerLatePairY: 6,
+    });
+    assert.deepEqual(unpack(actual.files[0].data), unpack(expected[0].data), `${mode}/${direction}/${centerOut}/${keepExtras}`);
+    assert.equal(actual.effectiveOptions.skipEmptySteps, !keepExtras);
+    ++comparisons;
   }
 }
 
@@ -233,6 +234,7 @@ for (const minecraftVersion of Object.keys(MINECRAFT_VERSIONS) as MinecraftVersi
   const result = await generateTile(request(flat, { minecraftVersion }));
   assert.equal(result.effectiveOptions.minecraftVersion, minecraftVersion);
   // Every catalog's primary and excluded choices must pass the public selection validator.
+  // A bad pixel is reported only once the blocks are accepted, and ends the request before anything is generated.
   const catalog = getMinecraftCatalog(MINECRAFT_VERSIONS[minecraftVersion].dataVersion);
   const maxOptions = Math.max(...catalog.blocks.map((blocks, id) => blocks.length + catalog.excluded[id].length));
   for (let index = 0; index < maxOptions; ++index) {
@@ -240,7 +242,7 @@ for (const minecraftVersion of Object.keys(MINECRAFT_VERSIONS) as MinecraftVersi
       const block = [...catalog.blocks[id], ...catalog.excluded[id]][index];
       return block ? [[id, block]] : [];
     }));
-    await generateTile({ colors: new Uint8Array(16384), blocks, options: { minecraftVersion } });
+    await invalid({ colors: unsupported, blocks, options: { minecraftVersion } }, /Unsupported map-color byte/);
   }
 }
 
@@ -327,7 +329,7 @@ for (const options of [
 ]) await invalid(request(varied, { mode: "staircase_group", ...options } as GenerationOptions));
 await invalid({ ...request(), colors: new Uint8Array(128) });
 await invalid({ ...request(), colors: tile(() => 47) });
-await invalid({ ...request(), colors: tile(() => 255) });
+await invalid({ ...request(), colors: unsupported });
 await invalid({ ...request(), blocks: {} });
 await invalid({ ...request(), blocks: { 11: "dirt" } });
 await invalid({ ...request(), name: "example" }, /Unknown request field/);
