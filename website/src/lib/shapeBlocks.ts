@@ -81,7 +81,7 @@ export function getCachedColumnPixelInfo(
   const targetCache = excludeWater ? cache.columnNonWaterPixelsByZ : cache.columnPixelsByZ;
   const cached = targetCache.get(x);
   if (cached) return cached;
-  const info = new Map<number, { shade: number; isWater: boolean }>();
+  const info = new Map<number, ColumnPixelCell>();
   for (let z = 0; z < colorGrid[0].length; ++z) {
     const color = colorGrid[x][z];
     if (isTransparentColor(color)) continue;

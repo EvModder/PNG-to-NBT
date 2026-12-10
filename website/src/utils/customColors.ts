@@ -42,12 +42,11 @@ export function getSelectedCustomColorBlock(
 }
 
 function cloneCustomColor(color: ColorRgb): ColorRgb {
-  const blocks = color.blocks.filter(block => block.trim() !== "");
   return {
     r: color.r,
     g: color.g,
     b: color.b,
-    blocks: [...blocks],
+    blocks: color.blocks.filter(block => block.trim() !== ""),
   };
 }
 
@@ -87,12 +86,7 @@ export function normalizeCustomSelectedBlocks(
   selectedBlocksCustom?: Readonly<Record<number, string>>,
 ): Record<number, string> {
   return Object.fromEntries(
-    customColors.map((color, customIndex) => {
-      const selectedBlock = selectedBlocksCustom?.[customIndex];
-      if (selectedBlock === undefined) return [customIndex, color.blocks[0] ?? ""];
-      if (selectedBlock === "") return [customIndex, ""];
-      return [customIndex, color.blocks.includes(selectedBlock) ? selectedBlock : ""];
-    }),
+    customColors.map((_, customIndex) => [customIndex, getSelectedCustomColorBlock(selectedBlocksCustom, customIndex, customColors)]),
   );
 }
 

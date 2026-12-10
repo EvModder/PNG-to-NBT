@@ -14,6 +14,8 @@ export default defineConfig({
   },
   plugins: [react(), tailwindcss()],
   build: {
+    // Browsers without native modulepreload still load the imports.
+    modulePreload: { polyfill: false },
     rolldownOptions: {
       output: {
         codeSplitting: {

@@ -237,7 +237,6 @@ export const messages = {
   common: { ...catalog.common, clearSelectionSymbol: "∅", missingTextureSymbol: "?" },
   app: catalog.app,
   blocks: {
-    iceWaterTooltip: catalog.blocks.iceWaterTooltip,
     iceWaterOptionTitle(blockId: string): string {
       return `${blockId} - ${catalog.blocks.iceWaterTooltip}`;
     },
@@ -307,9 +306,6 @@ export const messages = {
         clearScope: catalog.buildMode.twoLayerClearScope[centerOut ? "centerOut" : "oneWay"],
       });
     },
-    stepDirectionLabel(direction: SuppressStepDirection, centerOut = false): string {
-      return getStepDirectionLabel(direction, centerOut);
-    },
     stepDirectionTooltip(direction: SuppressStepDirection, centerOut = false): string {
       return formatTemplate(catalog.buildMode.stepDirectionTooltip, {
         directionLabel: getStepDirectionLabel(direction, centerOut),
@@ -331,9 +327,7 @@ export const messages = {
     get growthCoverLabel(): string { return catalog.fillers.growthCoverLabel; },
     get growthCoverTooltip(): string { return catalog.fillers.growthCoverTooltip; },
     get growthCoverInvalid(): string { return catalog.fillers.growthCoverInvalid; },
-    heading: catalog.fillers.heading,
     supportRequiresSupportWarning: catalog.fillers.supportRequiresSupportWarning,
-    headingTooltip: catalog.fillers.headingTooltip,
     supportLabel: catalog.fillers.supportLabel,
     supportTooltip: catalog.fillers.supportTooltip,
     supportRequiredTooltip: catalog.fillers.supportRequiredTooltip,
@@ -618,9 +612,6 @@ export const messages = {
     mapArtCraftName: "MapArtCraft",
     mapArtCraftUrl: "https://mike2b2t.github.io/mapartcraft/",
     evModderRoleParts: () => splitAtName(catalog.credits.evModderRole),
-    rebaneRole(name: string): string {
-      return formatTemplate(catalog.credits.rebaneRole, { name });
-    },
     rebaneRoleParts: () => splitAtName(catalog.credits.rebaneRole),
   },
   parsing: {
@@ -647,9 +638,6 @@ export const messages = {
     unsupportedPaletteColorsNotice(colors: number[], restrictedPalette = false): PaletteNotice {
       return { kind: PaletteNoticeKind.UnsupportedPaletteColors, colors, restrictedPalette };
     },
-    convertedPaletteColorsNotice(convertedCount: number, totalInputColorCount: number, allInputColorsValid = false): PaletteNotice {
-      return { kind: PaletteNoticeKind.ConvertedPaletteColors, convertedCount, totalInputColorCount, allInputColorsValid };
-    },
     scaledImageNotice(width: number, height: number, outputWidth: number): PaletteNotice {
       return { kind: PaletteNoticeKind.ScaledImage, width, height, outputWidth,
         factor: Math.max(width, outputWidth) / Math.min(width, outputWidth), upscaled: outputWidth > width };
@@ -665,9 +653,6 @@ export const messages = {
     },
     paddedImageAddedPixelsNotice(left: number, right: number, top: number, bottom: number): PaletteNotice {
       return { kind: PaletteNoticeKind.PaddedImageAddedPixels, left, right, top, bottom };
-    },
-    reducedUniqueColorsNotice(fewerOutputColorCount: number): PaletteNotice {
-      return { kind: PaletteNoticeKind.ReducedUniqueColors, fewerOutputColorCount };
     },
     lossyFormatHintNotice(formatLabel: string): PaletteNotice {
       return { kind: PaletteNoticeKind.LossyFormatHint, formatLabel };

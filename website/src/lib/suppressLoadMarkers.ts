@@ -72,9 +72,7 @@ function getLoadSpotCoordinate(
   }
 }
 
-function getVsFillerLoadSpotDistance(): 127 {
-  return 127;
-}
+const VS_FILLER_LOAD_SPOT_DISTANCE = 127;
 
 const DOMINANT_SPARSE_LOAD_SPOT_OFFSETS_ODD = [15, 41, 65, 89, 113] as const;
 const DOMINANT_SPARSE_LOAD_SPOT_OFFSETS_EVEN = [14, 40, 64, 88, 112] as const;
@@ -370,7 +368,7 @@ function buildVsFillerLoadSpotMarkers(
   const markerY = getShapeMarkerY(shape);
   if (markerY === null) return [];
 
-  const loadSpotDistance = getVsFillerLoadSpotDistance();
+  const loadSpotDistance = VS_FILLER_LOAD_SPOT_DISTANCE;
   const groupedTargets = new Map<number, SparseLoadSpotTarget[]>();
 
   for (const { x, z, role } of collectFillerRolePixels(shape, VS_FILLER_LOAD_SPOT_ROLES)) {

@@ -140,7 +140,11 @@ async function decompressBytes(bytes: Uint8Array, format: CompressionFormat): Pr
   }
 }
 
-async function encodeSingleUrlParamBytes(bytes: Uint8Array): Promise<string> {
+// Callers:
+// - src/lib/codecColorGrid.ts
+// - src/lib/codecPreset.ts
+export async function encodeUrlParamBytes(bytes: Uint8Array): Promise<string> {
+  if (bytes.length > MAX_PAYLOAD_BYTES) throw new Error("Shared payload exceeds 1 MiB");
   let bestPrefix = RAW_PREFIX;
   let bestBytes = bytes;
 
@@ -157,14 +161,6 @@ async function encodeSingleUrlParamBytes(bytes: Uint8Array): Promise<string> {
   }
 
   return `${bestPrefix}${bytesToBase64Url(bestBytes)}`;
-}
-
-// Callers:
-// - src/lib/codecColorGrid.ts
-// - src/lib/codecPreset.ts
-export async function encodeUrlParamBytes(bytes: Uint8Array): Promise<string> {
-  if (bytes.length > MAX_PAYLOAD_BYTES) throw new Error("Shared payload exceeds 1 MiB");
-  return encodeSingleUrlParamBytes(bytes);
 }
 
 // Callers:

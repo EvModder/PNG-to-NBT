@@ -119,22 +119,6 @@ export function writeStructureNbt(
 // Callers:
 // - src/lib/nbtExport.ts
 export async function gzipCompress(data: Uint8Array): Promise<Uint8Array> {
-  const blob = new Blob([data.buffer as ArrayBuffer]);
-  const stream = blob.stream();
-  const compressed = stream.pipeThrough(new CompressionStream("gzip"));
-  const reader = compressed.getReader();
-  const chunks: Uint8Array[] = [];
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-  }
-  const totalLength = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
-  const result = new Uint8Array(totalLength);
-  let offset = 0;
-  for (const chunk of chunks) {
-    result.set(chunk, offset);
-    offset += chunk.length;
-  }
-  return result;
+  const compressed = new Blob([data.buffer as ArrayBuffer]).stream().pipeThrough(new CompressionStream("gzip"));
+  return new Uint8Array(await new Response(compressed).arrayBuffer());
 }

@@ -197,9 +197,7 @@ export const enCatalog = {
     growthCoverLabel: "Cover:",
     growthCoverTooltip: "Transparent blocks above growing plants. Leave empty for no covers; saplings still need them. Twisting vines always export age=25.",
     growthCoverInvalid: "Use a valid cover",
-    heading: "Fillers",
     supportRequiresSupportWarning: "Needs support itself",
-    headingTooltip: "Filler block assignments for support, shading, and special-case placements.",
     supportLabel: "Support:",
     supportTooltip:
       "Used for support and convenience filler placements, including Steps, All, Fragile, Water support, and water-path connectors.",

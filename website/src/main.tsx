@@ -5,7 +5,7 @@ import "./index.css";
 function canonicalizeTrailingSlash(): boolean {
   const { pathname, search, hash } = window.location;
   const trimmedPath = pathname.replace(/\/+$/, "");
-  const canonicalPath = `${trimmedPath}/` || "/";
+  const canonicalPath = `${trimmedPath}/`;
   if (canonicalPath !== pathname) {
     window.location.replace(`${canonicalPath}${search}${hash}`);
     return true;

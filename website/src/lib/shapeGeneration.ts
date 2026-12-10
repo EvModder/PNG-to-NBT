@@ -390,7 +390,6 @@ function assertShapeBlockZRange(blocks: ShapeBlock[], depth: number): void {
 function buildShapePart(
   blocks: ShapeBlock[],
   extraFillerCandidates: FillerCandidate[] = [],
-  includeDefaultFillerCandidates = true,
   supportFloorYs?: ReadonlySet<number>,
   loweredWaterBlocks: ShapeBlock[] = [],
   suppressedTransparentVsCollisionCount = 0,
@@ -402,9 +401,7 @@ function buildShapePart(
   assertShapeBlockZRange(loweredWaterBlocks, depth);
   const bounds = measureShapeBounds(blocks, loweredWaterBlocks, width);
   const effectiveSupportFloorYs = supportFloorYs ?? new Set<number>([bounds.minY - 1]);
-  const fillerCandidates = includeDefaultFillerCandidates
-    ? [...buildFillerCandidates(blocks, loweredWaterBlocks), ...extraFillerCandidates]
-    : extraFillerCandidates;
+  const fillerCandidates = [...buildFillerCandidates(blocks, loweredWaterBlocks), ...extraFillerCandidates];
   if (crubTechSupportUpperY !== undefined) {
     applyCrubTechSupportRoles(fillerCandidates, blocks, loweredWaterBlocks, effectiveSupportFloorYs, crubTechSupportUpperY);
   }
@@ -462,13 +459,13 @@ function applyCrubTechSupportRoles(
 function getStepPhaseYOffset(
   colorGrid: ColorGrid,
   stepDirection: SuppressStepDirection,
-  cache?: GridShapeCache,
+  cache: GridShapeCache,
   waterDrops?: WaterDrops,
 ): number {
   const belowPlatformWater = waterDrops !== undefined;
   const axisZSuppress = getSuppressStepAxis(stepDirection) === "z";
   const cacheKey = (belowPlatformWater ? 2 : 0) | (axisZSuppress ? 1 : 0);
-  const cached = cache?.stepPhaseYOffsets.get(cacheKey);
+  const cached = cache.stepPhaseYOffsets.get(cacheKey);
   if (cached !== undefined) return cached;
   let yOffset = 1;
   for (let x = 0; x < MAP_SIZE; ++x) {
@@ -488,17 +485,17 @@ function getStepPhaseYOffset(
       if (color.shade === Shade.Dark) yOffset = Math.max(yOffset, axisZSuppress ? 3 : 2);
     }
   }
-  if (cache) cache.stepPhaseYOffsets.set(cacheKey, yOffset);
+  cache.stepPhaseYOffsets.set(cacheKey, yOffset);
   return yOffset;
 }
 
-function getMixedStepColumnHeights(colorGrid: ColorGrid, maxHeight: number, cache?: GridShapeCache, palette?: MixedStepPalette): Map<number, Uint8Array> {
+function getMixedStepColumnHeights(colorGrid: ColorGrid, maxHeight: number, cache: GridShapeCache, palette?: MixedStepPalette): Map<number, Uint8Array> {
   const key = palette ? `${maxHeight}:${palette.key}` : maxHeight;
-  const cached = cache?.mixedStepColumnHeights?.get(key);
+  const cached = cache.mixedStepColumnHeights?.get(key);
   if (cached) return cached;
   if (palette) {
     const result = getSupportedStepHeights(colorGrid, maxHeight, palette);
-    if (cache) (cache.mixedStepColumnHeights ??= new Map()).set(key, result);
+    (cache.mixedStepColumnHeights ??= new Map()).set(key, result);
     return result;
   }
   const result = new Map<number, Uint8Array>();
@@ -565,7 +562,7 @@ function getMixedStepColumnHeights(colorGrid: ColorGrid, maxHeight: number, cach
     }
     result.set(x, heights);
   }
-  if (cache) (cache.mixedStepColumnHeights ??= new Map()).set(maxHeight, result);
+  (cache.mixedStepColumnHeights ??= new Map()).set(maxHeight, result);
   return result;
 }
 
@@ -578,7 +575,7 @@ function buildStepPhaseParts(
   mixedStepMaxHeight: number,
   waterDrops: WaterDrops | undefined,
   skipEmptySuppressSteps: boolean,
-  cache?: GridShapeCache,
+  cache: GridShapeCache,
   mixedStepPalette?: MixedStepPalette,
   groundedStepColors?: readonly ColorRefKey[],
 ): StepPhasePartsBuildResult {
@@ -615,7 +612,7 @@ function buildStepPhaseParts(
     : [];
 
   if (previewWaterBlocks.length > 0) {
-    steps.push(buildShapePart([], [], true, new Set<number>(), previewWaterBlocks));
+    steps.push(buildShapePart([], [], new Set<number>(), previewWaterBlocks));
   }
 
   // When empty suppress phases are skipped, later phases must reuse the next packed Y slot.
@@ -634,7 +631,7 @@ function buildStepPhaseParts(
       mixedStepPalette,
       grounded,
     );
-    const part = buildShapePart(blocks, [], true, new Set<number>([baseY - 1]), loweredWaterBlocks);
+    const part = buildShapePart(blocks, [], new Set<number>([baseY - 1]), loweredWaterBlocks);
     const isEmptyPart = part.blocks.length === 0 && part.loweredWaterBlocks.length === 0 && part.fillerCandidates.length === 0;
     // An empty strip may still need a map update after removing the previous phase's shaders.
     const needsClearUpdate = centerOut && isEmptyPart && steps.at(-1)?.blocks.some(block =>
@@ -891,7 +888,7 @@ function getCachedStaircaseParts(
   return getCachedRawParts(cache, keyId, () => {
     if (buildMode === BuildMode.InclineUp || buildMode === BuildMode.InclineDown) {
       const blocks = buildInclineBlocks(colorGrid, buildMode, includeTransparentBlocks);
-      return [buildShapePart(blocks, [], true, undefined, [], 0, undefined, colorGrid[0].length, colorGrid.length)];
+      return [buildShapePart(blocks, [], undefined, [], 0, undefined, colorGrid[0].length, colorGrid.length)];
     }
 
     // Party keeps its heights free, and water below a platform is the lowest part of a build.
@@ -955,7 +952,7 @@ function getCachedStaircaseParts(
         for (const block of transparentResult.blocks) blocks.push(block);
         suppressedTransparentVsCollisionCount = transparentResult.suppressedTransparentVsCollisionCount;
       }
-      return [buildShapePart(blocks, [], true, supportFloorYs, loweredWaterBlocks, suppressedTransparentVsCollisionCount, undefined, colorGrid[0].length, colorGrid.length)];
+      return [buildShapePart(blocks, [], supportFloorYs, loweredWaterBlocks, suppressedTransparentVsCollisionCount, undefined, colorGrid[0].length, colorGrid.length)];
     }
     let suppressedTransparentVsCollisionCount = 0;
     if (includeTransparentBlocks) {
@@ -964,7 +961,7 @@ function getCachedStaircaseParts(
       suppressedTransparentVsCollisionCount = transparentResult.suppressedTransparentVsCollisionCount;
     }
     return [{
-      ...buildShapePart(blocks, waterConvenienceFillerCandidates, true, undefined, [], suppressedTransparentVsCollisionCount, undefined, colorGrid[0].length, colorGrid.length),
+      ...buildShapePart(blocks, waterConvenienceFillerCandidates, undefined, [], suppressedTransparentVsCollisionCount, undefined, colorGrid[0].length, colorGrid.length),
       worldMinY: worldMinY && Object.values(worldMinY).some(Boolean) ? worldMinY : undefined,
       atWorldMinY,
       regroupsAtWorldMinY,
@@ -981,8 +978,8 @@ function getCachedSuppressSplitParts(
   const keyId = getShapeCacheKeyId({ buildMode, waterDrops });
   return getCachedRawParts(cache, keyId, () =>
       buildMode === BuildMode.SuppressSplitRow
-        ? buildSuppressSplitRowBlockSets(colorGrid, waterDrops).map(({ blocks, loweredWaterBlocks }) => buildShapePart(blocks, [], true, new Set<number>([-1]), loweredWaterBlocks))
-        : buildSuppressSplitCheckerBlockSets(colorGrid, waterDrops).map(({ blocks, loweredWaterBlocks }) => buildShapePart(blocks, [], true, new Set<number>([-1]), loweredWaterBlocks)),
+        ? buildSuppressSplitRowBlockSets(colorGrid, waterDrops).map(({ blocks, loweredWaterBlocks }) => buildShapePart(blocks, [], new Set<number>([-1]), loweredWaterBlocks))
+        : buildSuppressSplitCheckerBlockSets(colorGrid, waterDrops).map(({ blocks, loweredWaterBlocks }) => buildShapePart(blocks, [], new Set<number>([-1]), loweredWaterBlocks)),
   );
 }
 
@@ -1032,7 +1029,7 @@ function getCachedSuppress2LayerParts(
       useCrubTech,
       waterDrops,
     );
-    return [buildShapePart(blocks, [], true, supportFloorYs, loweredWaterBlocks, 0, useCrubTech ? Math.max(1, layerGap) : undefined)];
+    return [buildShapePart(blocks, [], supportFloorYs, loweredWaterBlocks, 0, useCrubTech ? Math.max(1, layerGap) : undefined)];
   });
 }
 

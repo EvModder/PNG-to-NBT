@@ -37,5 +37,3 @@ self.onmessage = (event: MessageEvent<TileGeometryWorkerRequest>) => {
     if (message.input.colorGrid.length > MAP_SIZE || message.input.colorGrid[0]?.length > MAP_SIZE) recent = undefined;
   }
 };
-
-export {};

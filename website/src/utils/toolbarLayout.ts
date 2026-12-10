@@ -50,7 +50,7 @@ function shareFreeWidth(needs: readonly number[], free: number): number[] {
 function levelWidths(widths: readonly number[], free: number): number[] {
   const sorted = [...widths].sort((a, b) => a - b);
   let sum = 0;
-  const level = Math.min(sorted[sorted.length - 1],
+  const level = Math.min(sorted.at(-1)!,
     ...sorted.map((width, index) => Math.floor((free + (sum += width)) / (index + 1))));
   return widths.map(width => Math.max(width, level));
 }

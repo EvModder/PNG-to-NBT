@@ -119,5 +119,3 @@ self.onmessage = (event: MessageEvent<TileParsingWorkerRequest>) => {
     } satisfies TileParsingWorkerResponse);
   }
 };
-
-export {};

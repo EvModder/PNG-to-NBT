@@ -30,7 +30,7 @@ import { mulberry32 } from "@/utils/hash";
 import { TRANSPARENT_COLOR, isTransparentColor, isWaterColor } from "@/utils/color";
 import {
   buildColumnBlockRows, getCachedColumnPixelInfo, getWaterDepth, getWaterDrop, groupBlocksByColumn, isWaterBlock, makeFillerBlock,
-  toColumnCoordKey, type ColumnCoordKey, type ColumnPixelCache, type FillerCandidate, type PositionedEntry, type ShapeBlock, type ShapeRef,
+  toColumnCoordKey, type ColumnCoordKey, type ColumnPixelCache, type ColumnPixelCell, type FillerCandidate, type PositionedEntry, type ShapeBlock, type ShapeRef,
 } from "./shapeBlocks";
 import { PixelParity, getPixelParity, type WaterDrops } from "./colorGridAnalysis";
 import { toShapeCoordKey } from "./shapeModel";
@@ -593,7 +593,6 @@ export function applyStaircaseVariantGroupPostProcess<T extends PositionedEntry>
   excludeWater = false,
 ) {
   const rowKey = (x: number, z: number) => toColumnCoordKey(x, z);
-  type PixelInfo = { shade: Shade; isWater: boolean };
   interface RowRecord {
     x: number;
     z: number;
@@ -614,7 +613,7 @@ export function applyStaircaseVariantGroupPostProcess<T extends PositionedEntry>
     maxY: number;
   }
 
-  const pixelByColumn = new Map<number, Map<number, PixelInfo>>();
+  const pixelByColumn = new Map<number, Map<number, ColumnPixelCell>>();
   for (let x = 0; x < colorGrid.length; ++x) {
     const zInfo = getCachedColumnPixelInfo(colorGrid, cache, x, excludeWater);
     if (zInfo.size > 0) pixelByColumn.set(x, zInfo);
@@ -1274,13 +1273,13 @@ export function applyStaircaseVariantParty<T extends PositionedEntry>(
         const a = path[i - 1];
         const b = path[i];
         const rel = a < b ? edgeRel(a) : edgeRel(b);
-        if (rel === 0) groups[groups.length - 1].push(b);
+        if (rel === 0) groups.at(-1)!.push(b);
         else groups.push([b]);
       }
       if (groups.length < 2) return;
 
       const lowGroup = groups[0];
-      const highGroup = groups[groups.length - 1];
+      const highGroup = groups.at(-1)!;
       let lowY = Math.max(...lowGroup.map(z => lowerBound(z)));
       const highY = Math.min(...highGroup.map(z => upperBound(z)));
       const minGap = groups.length - 1;

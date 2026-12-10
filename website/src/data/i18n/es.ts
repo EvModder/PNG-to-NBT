@@ -189,9 +189,7 @@ export const esCatalog = {
     growthCoverLabel: "Cubierta:",
     growthCoverTooltip: "Bloques transparentes sobre las plantas en crecimiento. Deja vacío para no usar cubiertas; los brotes aún las necesitan. Las enredaderas retorcidas siempre exportan age=25.",
     growthCoverInvalid: "Usa una cubierta válida",
-    heading: "Rellenos",
     supportRequiresSupportWarning: "Necesita su propio soporte",
-    headingTooltip: "Asignaciones de bloques de relleno para soporte, sombreado y colocaciones de casos especiales.",
     supportLabel: "Soporte:",
     supportTooltip:
       "Se usa para colocaciones de relleno de soporte y conveniencia, incluyendo Escalones, Todo, Frágil, soporte de agua y conectores de camino de agua.",

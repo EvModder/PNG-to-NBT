@@ -106,9 +106,8 @@ function drawBlockIconAtlasImageToCanvas(
   canvas: HTMLCanvasElement,
   atlasImage: CanvasImageSource,
   entry: BlockIconAtlasEntry,
-  devicePixelRatio = window.devicePixelRatio || 1,
 ): void {
-  const renderSize = Math.max(1, Math.round(entry.cellSize * devicePixelRatio));
+  const renderSize = Math.max(1, Math.round(entry.cellSize * (window.devicePixelRatio || 1)));
   if (canvas.width !== renderSize || canvas.height !== renderSize) {
     canvas.width = renderSize;
     canvas.height = renderSize;

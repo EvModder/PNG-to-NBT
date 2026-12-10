@@ -45,7 +45,7 @@ function buildDirectionalPhases(
     phases.push({
       direction,
       lines: [...dominant, ...recessive],
-      loadLine: lines[offset + width - 1] ?? lines[lines.length - 1] + lineStep * width,
+      loadLine: lines[offset + width - 1] ?? lines.at(-1)! + lineStep * width,
       includeAt: (x, z) => (getPixelParity(x, z) === PixelParity.Dominant ? dominant : recessive).has(axis === "x" ? x : z),
     });
   }

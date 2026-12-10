@@ -4006,7 +4006,7 @@ const Index = () => {
         </h1>
         <div className="flex items-center gap-1">
           <label
-            className="relative flex h-7 w-14 items-center justify-start gap-1 rounded-md bg-secondary px-1.5 text-secondary-foreground hover:bg-muted focus-within:ring-1 focus-within:ring-ring transition-colors"
+            className="relative flex h-7 w-14 items-center justify-start gap-1 rounded-md bg-secondary px-1.5 text-secondary-foreground hover:bg-muted focus-within:ring-1 focus-within:ring-primary transition-colors"
             title={messages.common.languageAriaLabel}
           >
             <Languages className="w-3.5 h-3.5" aria-hidden="true" />
