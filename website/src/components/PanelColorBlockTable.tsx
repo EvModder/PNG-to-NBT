@@ -771,7 +771,6 @@ export const PanelColorBlockTable = memo(function PanelColorBlockTable({
     getBaseColorKey,
     getBaseDisplayRequiredCount,
     getBaseSortRequiredCount,
-    getBlockIconAsset,
     getColorSwatchShades,
     getColorSwatchStyle,
     gridColsStyle,
@@ -784,6 +783,12 @@ export const PanelColorBlockTable = memo(function PanelColorBlockTable({
     showStacks,
     visibleColumns,
   ]);
+  // The swatch tooltip follows the pointer; the rows it hovers over stay as they are.
+  const usedRows = useMemo(() => usedIndices.map(renderColorRow), [usedIndices, renderColorRow]);
+  const unusedRows = useMemo(
+    () => showUnusedColors ? unusedIndices.map(renderColorRow) : null,
+    [showUnusedColors, unusedIndices, renderColorRow],
+  );
 
   return (
     <>
@@ -1005,7 +1010,7 @@ export const PanelColorBlockTable = memo(function PanelColorBlockTable({
               })}
             </div>
             <div className="border-t border-border mb-[3px]" />
-            <div>{usedIndices.map(renderColorRow)}</div>
+            <div>{usedRows}</div>
           </div>
 
           {imageValid && unusedIndices.length > 0 && (
@@ -1018,7 +1023,7 @@ export const PanelColorBlockTable = memo(function PanelColorBlockTable({
                 <span className={`inline-block transition-transform ${showUnusedColors ? "rotate-180" : ""}`}>▼</span>
                 <span>{messages.table.unusedColorsLabel(unusedColorCount, restrictToPresetColors)}</span>
               </button>
-              {showUnusedColors && <div className="opacity-50">{unusedIndices.map(renderColorRow)}</div>}
+              {unusedRows && <div className="opacity-50">{unusedRows}</div>}
             </div>
           )}
         </div>
