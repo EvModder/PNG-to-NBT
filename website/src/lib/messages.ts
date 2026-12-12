@@ -31,7 +31,7 @@
 import { STORAGE_KEYS } from "@/data/storageKeys";
 import { normalizeBlockId } from "./blockId";
 import type { InvalidColorsPalette } from "@/data/defaultSettings";
-import { enCatalog, type MessageCatalog } from "@/data/i18n/en";
+import { enCatalog, type MessageCatalog, type PluralForms } from "@/data/i18n/en";
 import { Shade } from "@/types/color";
 import { PaletteNoticeKind, type PaletteNotice } from "@/types/paletteNotice";
 import { BuildMode, SuppressStepDirection } from "@/types/conversion";
@@ -39,15 +39,6 @@ import { SupportMode, type BlockDisplayMode, type ColumnId } from "@/types/ui";
 import { buildModeUsesLayerGap } from "@/utils/conversion";
 
 type TemplateValues = Record<string, string | number>;
-
-type PluralForms = {
-  zero?: string;
-  one?: string;
-  two?: string;
-  few?: string;
-  many?: string;
-  other: string;
-};
 
 // English is the fallback and needs no request of its own; another language loads only for its readers.
 const CATALOGS = {
@@ -66,11 +57,6 @@ export const LOCALE_BROWSER = "browser";
 export type LocalePreference = SupportedLocale | typeof LOCALE_BROWSER;
 export const SUPPORTED_LOCALES = Object.keys(CATALOGS) as SupportedLocale[];
 
-function resolveLocale(rawLocale?: string): SupportedLocale {
-  const localeBase = rawLocale?.trim().toLowerCase().split(/[-_]/)[0];
-  return localeBase && localeBase in CATALOGS ? (localeBase as SupportedLocale) : FALLBACK_LOCALE;
-}
-
 function resolveLocaleOverride(rawLocale: string | null | undefined): SupportedLocale | null {
   const locale = rawLocale?.trim().toLowerCase();
   return locale && locale in CATALOGS ? (locale as SupportedLocale) : null;
@@ -87,11 +73,14 @@ function getStoredLocale(): SupportedLocale | null {
 function getActiveLocale(): SupportedLocale {
   const storedLocale = getStoredLocale();
   if (storedLocale) return storedLocale;
-  const browserLocale = typeof navigator !== "undefined" ? navigator.language : undefined;
-  return resolveLocale(browserLocale);
+  // The first of the reader's languages that has a catalog, matched by its base language.
+  const browserLocales = typeof navigator === "undefined" ? [] : [...navigator.languages ?? [], navigator.language ?? ""];
+  return browserLocales.map(locale => locale.toLowerCase().split(/[-_]/)[0]).find((locale): locale is SupportedLocale => locale in CATALOGS)
+    ?? FALLBACK_LOCALE;
 }
 
-const catalog: MessageCatalog = await CATALOGS[getActiveLocale()]();
+// A language that fails to load leaves the page in English, not blank.
+const catalog: MessageCatalog = await Promise.resolve(CATALOGS[getActiveLocale()]()).catch(() => enCatalog);
 const pluralRules = new Intl.PluralRules(catalog.locale);
 
 function getStepDirectionLabel(direction: SuppressStepDirection, centerOut: boolean): string {

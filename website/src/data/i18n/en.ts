@@ -2,6 +2,7 @@
  * Public API:
  * - enCatalog
  * - MessageCatalog
+ * - PluralForms
  *
  * Callers:
  * - src/api/generateTile.ts
@@ -12,7 +13,7 @@ import { Shade } from "@/types/color";
 import { BuildMode, SuppressStepDirection } from "@/types/conversion";
 import { SupportMode, type BlockDisplayMode, type ColumnId } from "@/types/ui";
 
-type PluralForms = {
+export type PluralForms = {
   zero?: string;
   one?: string;
   two?: string;

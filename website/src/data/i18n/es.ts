@@ -7,17 +7,8 @@
  */
 import { Shade } from "@/types/color";
 import { BuildMode, SuppressStepDirection } from "@/types/conversion";
-import type { MessageCatalog } from "@/data/i18n/en";
+import type { MessageCatalog, PluralForms } from "@/data/i18n/en";
 import { SupportMode, type BlockDisplayMode, type ColumnId } from "@/types/ui";
-
-type PluralForms = {
-  zero?: string;
-  one?: string;
-  two?: string;
-  few?: string;
-  many?: string;
-  other: string;
-};
 
 // Callers:
 // - src/lib/messages.ts
