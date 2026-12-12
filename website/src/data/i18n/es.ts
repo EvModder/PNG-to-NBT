@@ -437,6 +437,7 @@ export const esCatalog = {
       oneWay: "2 capas {directionLabel} retira una fila por paso\nRequiere el doble de pasos que E/O",
       centerOut: "2 capas {directionLabel} retira una fila por lado\nRequiere el doble de pasos que E/O",
     },
+    tileLabel: "Mapa {index}",
     tileCount: {
       one: "{count} mapa",
       other: "{count} mapas",

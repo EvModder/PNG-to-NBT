@@ -444,6 +444,7 @@ export const enCatalog = {
       oneWay: "2-Layer {directionLabel} clears one row per step\nThis requires twice as many steps as E/W",
       centerOut: "2-Layer {directionLabel} clears one row per side\nThis requires twice as many steps as E/W",
     },
+    tileLabel: "Tile {index}",
     tileCount: {
       one: "{count} tile",
       other: "{count} tiles",

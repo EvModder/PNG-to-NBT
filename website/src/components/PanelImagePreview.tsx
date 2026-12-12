@@ -593,7 +593,7 @@ export function PanelImagePreview({
                           ? "bg-primary/10 shadow-[inset_0_0_0_2px_hsl(var(--primary))]"
                           : "data-[hovered]:bg-primary/5 focus-visible:bg-primary/5"
                       }`}
-                      aria-label={`Tile ${index + 1}`}
+                      aria-label={messages.preview.tileLabel(index + 1)}
                       aria-pressed={selectedTileIndices.has(index)}
                       onClick={e => {
                         e.stopPropagation();

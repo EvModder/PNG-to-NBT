@@ -557,6 +557,7 @@ export const messages = {
         directionLabel: centerOut ? "N↔S" : getStepDirectionLabel(direction, false),
       });
     },
+    tileLabel: (index: number) => formatTemplate(catalog.preview.tileLabel, { index }),
     tileCount(count: number): string {
       return formatPlural(catalog.preview.tileCount, count);
     },
