@@ -250,6 +250,22 @@ function loadCached<T>(key: string, fallback: T): T {
   return fallback;
 }
 
+function saveCached(key: string, value: unknown): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch { /* Persistence must not interrupt the current session. */ }
+}
+
+// A setting kept in localStorage: read when the page loads, and written again whenever it changes.
+function usePersistedState<T>(key: string, fallback: T, check?: (stored: T) => T): [T, Dispatch<SetStateAction<T>>] {
+  const [value, setValue] = useState(() => {
+    const stored = loadCached(key, fallback);
+    return check ? check(stored) : stored;
+  });
+  useEffect(() => saveCached(key, value), [key, value]);
+  return [value, setValue];
+}
+
 // Maximum distance between drops for a water-flush platform.
 const DEFAULT_WEST_EAST_SLOPE_RUN = 7;
 const DEFAULT_WEST_EAST_SLOPE_RISE = 0;
@@ -606,159 +622,115 @@ const Index = () => {
     const idx = loadPresets().findIndex(p => p.name === DEFAULT_ACTIVE_PRESET_NAME);
     return idx >= 0 ? idx : 0;
   });
-  const [supportFillerBlock, setSupportFillerBlock] = useState(() => loadCached(LS_KEYS.supportFiller, DEFAULT_SUPPORT_FILLER_BLOCK));
-  const [growthCoverBlock, setGrowthCoverBlock] = useState(() => loadCached(LS_KEYS.growthCover, DEFAULT_GROWTH_COVER_BLOCK));
-  const [shadeFillerBlock, setShadeFillerBlock] = useState(() => loadCached(LS_KEYS.shadeFiller, DEFAULT_SHADE_FILLER_BLOCK));
-  const [crubTechShadeBreakableFillerBlock, setCrubTechShadeBreakableFillerBlock] = useState(() =>
-    loadCached(LS_KEYS.crubTechShadeBreakableFiller, DEFAULT_CRUBTECH_SHADE_BREAKABLE_FILLER_BLOCK),
-  );
-  const [crubTechShadePushableFillerBlock, setCrubTechShadePushableFillerBlock] = useState(() =>
-    loadCached(LS_KEYS.crubTechShadePushableFiller, DEFAULT_CRUBTECH_SHADE_PUSHABLE_FILLER_BLOCK),
-  );
-  const [suppress2LayerLateFillerBlock, setSuppress2LayerLateFillerBlock] = useState(() => loadCached(LS_KEYS.suppress2LayerLateFiller, DEFAULT_SUPPRESS_2LAYER_LATE_FILLER_BLOCK));
-  const [dominateVoidFillerBlock, setDominateVoidFillerBlock] = useState(() => loadCached(LS_KEYS.dominateVoidFiller, DEFAULT_DOMINATE_VOID_SHADE_FILLER_BLOCK));
-  const [recessiveVoidFillerBlock, setRecessiveVoidFillerBlock] = useState(() => loadCached(LS_KEYS.recessiveVoidFiller, DEFAULT_RECESSIVE_VOID_SHADE_FILLER_BLOCK));
-  const [preferredBuildMode, setPreferredBuildMode] = useState<BuildMode>(() => {
-    const storedBuildMode = loadCached(LS_KEYS.buildMode, DEFAULT_BUILD_MODE);
-    return Object.values(BuildMode).includes(storedBuildMode as BuildMode) ? storedBuildMode : DEFAULT_BUILD_MODE;
-  });
+  const [supportFillerBlock, setSupportFillerBlock] = usePersistedState(LS_KEYS.supportFiller, DEFAULT_SUPPORT_FILLER_BLOCK);
+  const [growthCoverBlock, setGrowthCoverBlock] = usePersistedState(LS_KEYS.growthCover, DEFAULT_GROWTH_COVER_BLOCK);
+  const [shadeFillerBlock, setShadeFillerBlock] = usePersistedState(LS_KEYS.shadeFiller, DEFAULT_SHADE_FILLER_BLOCK);
+  const [crubTechShadeBreakableFillerBlock, setCrubTechShadeBreakableFillerBlock] =
+    usePersistedState(LS_KEYS.crubTechShadeBreakableFiller, DEFAULT_CRUBTECH_SHADE_BREAKABLE_FILLER_BLOCK);
+  const [crubTechShadePushableFillerBlock, setCrubTechShadePushableFillerBlock] = usePersistedState(LS_KEYS.crubTechShadePushableFiller, DEFAULT_CRUBTECH_SHADE_PUSHABLE_FILLER_BLOCK);
+  const [suppress2LayerLateFillerBlock, setSuppress2LayerLateFillerBlock] = usePersistedState(LS_KEYS.suppress2LayerLateFiller, DEFAULT_SUPPRESS_2LAYER_LATE_FILLER_BLOCK);
+  const [dominateVoidFillerBlock, setDominateVoidFillerBlock] = usePersistedState(LS_KEYS.dominateVoidFiller, DEFAULT_DOMINATE_VOID_SHADE_FILLER_BLOCK);
+  const [recessiveVoidFillerBlock, setRecessiveVoidFillerBlock] = usePersistedState(LS_KEYS.recessiveVoidFiller, DEFAULT_RECESSIVE_VOID_SHADE_FILLER_BLOCK);
+  const [preferredBuildMode, setPreferredBuildMode] = usePersistedState<BuildMode>(LS_KEYS.buildMode, DEFAULT_BUILD_MODE,
+    stored => Object.values(BuildMode).includes(stored) ? stored : DEFAULT_BUILD_MODE);
   // Constraints may change the live modes, but only user choices replace saved preferences.
   const [buildMode, setResolvedBuildMode] = useState(preferredBuildMode);
   const setBuildMode = (mode: BuildMode) => {
     setPreferredBuildMode(mode);
     setResolvedBuildMode(mode);
   };
-  const [preferredSupportMode, setPreferredSupportMode] = useState<SupportMode>(() =>
-    loadCached(LS_KEYS.supportMode, DEFAULT_SUPPORT_MODE),
-  );
+  const [preferredSupportMode, setPreferredSupportMode] = usePersistedState<SupportMode>(LS_KEYS.supportMode, DEFAULT_SUPPORT_MODE);
   const [resolvedSupportMode, setResolvedSupportMode] = useState(preferredSupportMode);
   const setSupportMode = (mode: SupportMode) => {
     setPreferredSupportMode(mode);
     setResolvedSupportMode(mode);
   };
-  const [suppressStepDirection, setSuppressDirection] = useState<SuppressStepDirection>(() => {
-    const storedDirection = loadCached(LS_KEYS.suppressStepDirection, DEFAULT_SUPPRESS_STEP_DIRECTION);
-    return isSuppressStepDirection(storedDirection) ? storedDirection : DEFAULT_SUPPRESS_STEP_DIRECTION;
-  });
-  const [suppressCenterOut, setSuppressCenterOut] = useState(() => loadCached(LS_KEYS.suppressCenterOut, DEFAULT_SUPPRESS_CENTER_OUT));
+  const [suppressStepDirection, setSuppressDirection] = usePersistedState<SuppressStepDirection>(LS_KEYS.suppressStepDirection, DEFAULT_SUPPRESS_STEP_DIRECTION,
+    stored => isSuppressStepDirection(stored) ? stored : DEFAULT_SUPPRESS_STEP_DIRECTION);
+  const [suppressCenterOut, setSuppressCenterOut] = usePersistedState(LS_KEYS.suppressCenterOut, DEFAULT_SUPPRESS_CENTER_OUT);
   const calcSuppressCenterOut = useDeferredValue(suppressCenterOut && isSuppressStepsBuildMode(buildMode));
-  const [vsFillerLoadSpotDirection, setVsFillerLoadSpotDirection] = useState<SuppressStepDirection>(() => {
-    const storedDirection = loadCached(LS_KEYS.vsFillerLoadSpotDirection, DEFAULT_VS_FILLER_LOAD_DIRECTION);
-    return isSuppressStepDirection(storedDirection) ? storedDirection : DEFAULT_VS_FILLER_LOAD_DIRECTION;
-  });
-  const [partyMinHeight, setPartyMinHeight] = useState(() => loadCached(LS_KEYS.partyMinHeight, DEFAULT_PARTY_MIN_HEIGHT));
-  const [joinTiles, setJoinTiles] = useState(() => loadCached(LS_KEYS.joinTiles, DEFAULT_JOIN_TILES));
-  const [proPaletteSeed, setProPaletteSeed] = useState(() => loadCached(LS_KEYS.paletteSeed, DEFAULT_PALETTE_SEED));
+  const [vsFillerLoadSpotDirection, setVsFillerLoadSpotDirection] = usePersistedState<SuppressStepDirection>(LS_KEYS.vsFillerLoadSpotDirection, DEFAULT_VS_FILLER_LOAD_DIRECTION,
+    stored => isSuppressStepDirection(stored) ? stored : DEFAULT_VS_FILLER_LOAD_DIRECTION);
+  const [partyMinHeight, setPartyMinHeight] = usePersistedState(LS_KEYS.partyMinHeight, DEFAULT_PARTY_MIN_HEIGHT);
+  const [joinTiles, setJoinTiles] = usePersistedState(LS_KEYS.joinTiles, DEFAULT_JOIN_TILES);
+  const [proPaletteSeed, setProPaletteSeed] = usePersistedState(LS_KEYS.paletteSeed, DEFAULT_PALETTE_SEED);
   const calcProPaletteSeed = useDeferredValue(proPaletteSeed);
-  const [layerGap, setLayerGap] = useState(() => loadCached(LS_KEYS.layerGap, DEFAULT_LAYER_GAP));
+  const [layerGap, setLayerGap] = usePersistedState(LS_KEYS.layerGap, DEFAULT_LAYER_GAP);
   const calcLayerGap = useDeferredValue(layerGap);
-  const [suppress2LayerLatePairsGap, setSuppress2LayerLatePairsGap] = useState(() =>
-    loadCached(LS_KEYS.suppress2LayerLatePairsGap, DEFAULT_SUPPRESS_2LAYER_LATE_PAIRS_GAP),
-  );
+  const [suppress2LayerLatePairsGap, setSuppress2LayerLatePairsGap] = usePersistedState(LS_KEYS.suppress2LayerLatePairsGap, DEFAULT_SUPPRESS_2LAYER_LATE_PAIRS_GAP);
   const calcSuppress2LayerLatePairsGap = useDeferredValue(suppress2LayerLatePairsGap);
-  const [crubTech, setCrubTech] = useState(() => loadCached(LS_KEYS.crubTech, DEFAULT_CRUBTECH));
+  const [crubTech, setCrubTech] = usePersistedState(LS_KEYS.crubTech, DEFAULT_CRUBTECH);
   const supportMode = crubTech && isCrubTechBuildMode(buildMode) ? preferredSupportMode : resolvedSupportMode;
-  const [mixSteps, setMixSteps] = useState(() => loadCached(LS_KEYS.mixSteps, DEFAULT_MIX_STEPS));
+  const [mixSteps, setMixSteps] = usePersistedState(LS_KEYS.mixSteps, DEFAULT_MIX_STEPS);
   const calcMixSteps = useDeferredValue(mixSteps);
-  const [keepSuppressExtras, setKeepSuppressExtras] = useState(() => loadCached(LS_KEYS.keepSuppressExtras, DEFAULT_KEEP_SUPPRESS_EXTRAS));
+  const [keepSuppressExtras, setKeepSuppressExtras] = usePersistedState(LS_KEYS.keepSuppressExtras, DEFAULT_KEEP_SUPPRESS_EXTRAS);
   const activeKeepSuppressExtras = keepSuppressExtras && isSuppressStepsBuildMode(buildMode);
   const calcKeepSuppressExtras = useDeferredValue(activeKeepSuppressExtras);
-  const [lightWaterDrop, setLightWaterDrop] = useState(() => loadCached(LS_KEYS.lightWaterDrop, DEFAULT_LIGHT_WATER_DROP));
+  const [lightWaterDrop, setLightWaterDrop] = usePersistedState(LS_KEYS.lightWaterDrop, DEFAULT_LIGHT_WATER_DROP);
   const calcLightWaterDrop = useDeferredValue(lightWaterDrop);
-  const [flatWaterDrop, setFlatWaterDrop] = useState(() => loadCached(LS_KEYS.flatWaterDrop, DEFAULT_FLAT_WATER_DROP));
+  const [flatWaterDrop, setFlatWaterDrop] = usePersistedState(LS_KEYS.flatWaterDrop, DEFAULT_FLAT_WATER_DROP);
   const calcFlatWaterDrop = useDeferredValue(flatWaterDrop);
-  const [darkWaterDrop, setDarkWaterDrop] = useState(() => loadCached(LS_KEYS.darkWaterDrop, DEFAULT_DARK_WATER_DROP));
+  const [darkWaterDrop, setDarkWaterDrop] = usePersistedState(LS_KEYS.darkWaterDrop, DEFAULT_DARK_WATER_DROP);
   const calcDarkWaterDrop = useDeferredValue(darkWaterDrop);
-  const [buildAtWorldMinY, setBuildAtWorldMinY] = useState(() => loadCached(LS_KEYS.buildAtWorldMinY, DEFAULT_BUILD_AT_WORLD_MIN_Y));
-  const [showVsFillersInPreview, setShowVsFillersInPreview] = useState(() => loadCached(LS_KEYS.showVsFillersInPreview, DEFAULT_SHOW_VS_FILLERS_IN_PREVIEW));
-  const [showIds, setShowIds] = useState(() => loadCached(LS_KEYS.showIds, DEFAULT_SHOW_IDS));
-  const [showNames, setShowNames] = useState(() => loadCached(LS_KEYS.showNames, DEFAULT_SHOW_NAMES));
-  const [showOptions, setShowOptions] = useState(() => loadCached(LS_KEYS.showOptions, DEFAULT_SHOW_OPTIONS));
-  const [blockDisplayMode, setBlockDisplayMode] = useState<BlockDisplayMode>(() =>
-    loadCached(LS_KEYS.blockDisplayMode, DEFAULT_BLOCK_DISPLAY_MODE),
-  );
-  const [blockColExpanded, setBlockColExpanded] = useState(() => loadCached(LS_KEYS.blockColExpanded, DEFAULT_BLOCK_COLUMN_EXPANDED));
-  const [sortKey, setSortKey] = useState<SortKey>(() => loadCached(LS_KEYS.sortKey, DEFAULT_SORT_KEY));
-  const [sortDir, setSortDir] = useState<SortDir>(() => loadCached(LS_KEYS.sortDir, DEFAULT_SORT_DIR));
-  const [showStacks, setShowStacks] = useState(() => loadCached(LS_KEYS.showStacks, DEFAULT_MC_UNITS));
-  const [showMaxPerSplit, setShowMaxPerSplit] = useState(() => loadCached(LS_KEYS.maxPerSplit, DEFAULT_MAX_PER_SPLIT));
-  const [columnOrder, setColumnOrder] = useState<ColumnId[]>(() => loadCached(LS_KEYS.columnOrder, DEFAULT_COLUMN_ORDER));
-  const [showTransparentRow, setShowTransparentRow] = useState(() => loadCached(LS_KEYS.showTransparentRow, DEFAULT_SHOW_TRANSPARENT_ROW));
-  const [showExcludedBlocks, setShowExcludedBlocks] = useState(() => loadCached(LS_KEYS.showExcludedBlocks, DEFAULT_SHOW_EXCLUDED_BLOCKS));
-  const [showMapArtHash, setShowMapArtHash] = useState(() => loadCached(LS_KEYS.showMapArtHash, DEFAULT_SHOW_MAP_ART_HASH));
-  const [collapseDuplicateNbtPaletteStates, setCollapseDuplicateNbtPaletteStates] = useState(() => loadCached(
-    LS_KEYS.collapseDuplicateNbtPaletteStates,
-    DEFAULT_COLLAPSE_DUPLICATE_NBT_PALETTE_STATES,
-  ));
-  const [forceXZ128, setForceXZ128] = useState(() => loadCached(LS_KEYS.forceXZ128, DEFAULT_FORCE_XZ128));
-  const [forceZ129, setForceZ129] = useState(() => loadCached(LS_KEYS.forceZ129, DEFAULT_FORCE_Z129));
-  const [applySupportFloorYs, setApplySupportFloorYs] = useState(() => loadCached(LS_KEYS.applySupportFloorYs, DEFAULT_APPLY_SUPPORT_FLOOR_YS));
-  const [belowPlatformWater, setBelowPlatformWater] = useState(() => loadCached(LS_KEYS.belowPlatformWater, DEFAULT_BELOW_PLATFORM_WATER));
-  const [skipEmptySuppressSteps, setSkipEmptySuppressSteps] = useState(() => loadCached(LS_KEYS.skipEmptySuppressSteps, DEFAULT_SKIP_EMPTY_SUPPRESS_STEPS));
-  const [minSuppressStepOffset, setMinSuppressStepOffset] = useState(() => {
-    const value = loadCached(LS_KEYS.minSuppressStepOffset, DEFAULT_MIN_SUPPRESS_STEP_OFFSET);
-    return Number.isSafeInteger(value) && value >= SUPPRESS_STEP_LIMITS.minOffset
-      ? Math.min(SUPPRESS_STEP_LIMITS.maxOffset, value) : DEFAULT_MIN_SUPPRESS_STEP_OFFSET;
-  });
-  const [uniformSuppressStepSpacing, setUniformSuppressStepSpacing] = useState(() => loadCached(LS_KEYS.uniformSuppressStepSpacing, DEFAULT_UNIFORM_SUPPRESS_STEP_SPACING));
-  const [showAlignmentReminder, setShowAlignmentReminder] = useState(() => loadCached(LS_KEYS.showAlignmentReminder, DEFAULT_SHOW_ALIGNMENT_REMINDER));
-  const [showNooblineWarnings, setShowNooblineWarnings] = useState(() => loadCached(LS_KEYS.showNooblineWarnings, DEFAULT_SHOW_NOOBLINE_WARNINGS));
-  const [showVsFillerWarnings, setShowVsFillerWarnings] = useState(() => loadCached(LS_KEYS.showVsFillerWarnings, DEFAULT_SHOW_VS_FILLER_WARNINGS));
-  const [showLiftSupportNotice, setShowLiftSupportNotice] = useState(() => loadCached(LS_KEYS.showLiftSupportNotice, DEFAULT_SHOW_LIFT_SUPPORT_NOTICE));
-  const [showFlatNbtSuppressStepModes, setShowFlatNbtSuppressStepModes] = useState(() => loadCached(
-    LS_KEYS.showFlatNbtSuppressStepModes,
-    DEFAULT_SHOW_FLAT_NBT_SUPPRESS_STEP_MODES,
-  ));
-  const [mixedStepReachableTop, setMixedStepReachableTop] = useState(() => loadCached(LS_KEYS.mixedStepReachableTop, MIXED_STEP_REACHABLE_TOP));
-  const [maxStepColorBlockLift, setMaxStepColorBlockLift] = useState(() => {
-    const value = loadCached(LS_KEYS.maxStepColorBlockLift, MAX_STEP_COLOR_BLOCK_LIFT);
-    return Number.isSafeInteger(value) && value >= 0 ? Math.min(SUPPRESS_STEP_LIMITS.maxLift, value) : MAX_STEP_COLOR_BLOCK_LIFT;
-  });
+  const [buildAtWorldMinY, setBuildAtWorldMinY] = usePersistedState(LS_KEYS.buildAtWorldMinY, DEFAULT_BUILD_AT_WORLD_MIN_Y);
+  const [showVsFillersInPreview, setShowVsFillersInPreview] = usePersistedState(LS_KEYS.showVsFillersInPreview, DEFAULT_SHOW_VS_FILLERS_IN_PREVIEW);
+  const [showIds, setShowIds] = usePersistedState(LS_KEYS.showIds, DEFAULT_SHOW_IDS);
+  const [showNames, setShowNames] = usePersistedState(LS_KEYS.showNames, DEFAULT_SHOW_NAMES);
+  const [showOptions, setShowOptions] = usePersistedState(LS_KEYS.showOptions, DEFAULT_SHOW_OPTIONS);
+  const [blockDisplayMode, setBlockDisplayMode] = usePersistedState<BlockDisplayMode>(LS_KEYS.blockDisplayMode, DEFAULT_BLOCK_DISPLAY_MODE);
+  const [blockColExpanded, setBlockColExpanded] = usePersistedState(LS_KEYS.blockColExpanded, DEFAULT_BLOCK_COLUMN_EXPANDED);
+  const [sortKey, setSortKey] = usePersistedState<SortKey>(LS_KEYS.sortKey, DEFAULT_SORT_KEY);
+  const [sortDir, setSortDir] = usePersistedState<SortDir>(LS_KEYS.sortDir, DEFAULT_SORT_DIR);
+  const [showStacks, setShowStacks] = usePersistedState(LS_KEYS.showStacks, DEFAULT_MC_UNITS);
+  const [showMaxPerSplit, setShowMaxPerSplit] = usePersistedState(LS_KEYS.maxPerSplit, DEFAULT_MAX_PER_SPLIT);
+  const [columnOrder, setColumnOrder] = usePersistedState<ColumnId[]>(LS_KEYS.columnOrder, DEFAULT_COLUMN_ORDER);
+  const [showTransparentRow, setShowTransparentRow] = usePersistedState(LS_KEYS.showTransparentRow, DEFAULT_SHOW_TRANSPARENT_ROW);
+  const [showExcludedBlocks, setShowExcludedBlocks] = usePersistedState(LS_KEYS.showExcludedBlocks, DEFAULT_SHOW_EXCLUDED_BLOCKS);
+  const [showMapArtHash, setShowMapArtHash] = usePersistedState(LS_KEYS.showMapArtHash, DEFAULT_SHOW_MAP_ART_HASH);
+  const [collapseDuplicateNbtPaletteStates, setCollapseDuplicateNbtPaletteStates] =
+    usePersistedState(LS_KEYS.collapseDuplicateNbtPaletteStates, DEFAULT_COLLAPSE_DUPLICATE_NBT_PALETTE_STATES);
+  const [forceXZ128, setForceXZ128] = usePersistedState(LS_KEYS.forceXZ128, DEFAULT_FORCE_XZ128);
+  const [forceZ129, setForceZ129] = usePersistedState(LS_KEYS.forceZ129, DEFAULT_FORCE_Z129);
+  const [applySupportFloorYs, setApplySupportFloorYs] = usePersistedState(LS_KEYS.applySupportFloorYs, DEFAULT_APPLY_SUPPORT_FLOOR_YS);
+  const [belowPlatformWater, setBelowPlatformWater] = usePersistedState(LS_KEYS.belowPlatformWater, DEFAULT_BELOW_PLATFORM_WATER);
+  const [skipEmptySuppressSteps, setSkipEmptySuppressSteps] = usePersistedState(LS_KEYS.skipEmptySuppressSteps, DEFAULT_SKIP_EMPTY_SUPPRESS_STEPS);
+  const [minSuppressStepOffset, setMinSuppressStepOffset] = usePersistedState(LS_KEYS.minSuppressStepOffset, DEFAULT_MIN_SUPPRESS_STEP_OFFSET,
+    stored => Number.isSafeInteger(stored) && stored >= SUPPRESS_STEP_LIMITS.minOffset
+      ? Math.min(SUPPRESS_STEP_LIMITS.maxOffset, stored) : DEFAULT_MIN_SUPPRESS_STEP_OFFSET);
+  const [uniformSuppressStepSpacing, setUniformSuppressStepSpacing] = usePersistedState(LS_KEYS.uniformSuppressStepSpacing, DEFAULT_UNIFORM_SUPPRESS_STEP_SPACING);
+  const [showAlignmentReminder, setShowAlignmentReminder] = usePersistedState(LS_KEYS.showAlignmentReminder, DEFAULT_SHOW_ALIGNMENT_REMINDER);
+  const [showNooblineWarnings, setShowNooblineWarnings] = usePersistedState(LS_KEYS.showNooblineWarnings, DEFAULT_SHOW_NOOBLINE_WARNINGS);
+  const [showVsFillerWarnings, setShowVsFillerWarnings] = usePersistedState(LS_KEYS.showVsFillerWarnings, DEFAULT_SHOW_VS_FILLER_WARNINGS);
+  const [showLiftSupportNotice, setShowLiftSupportNotice] = usePersistedState(LS_KEYS.showLiftSupportNotice, DEFAULT_SHOW_LIFT_SUPPORT_NOTICE);
+  const [showFlatNbtSuppressStepModes, setShowFlatNbtSuppressStepModes] = usePersistedState(LS_KEYS.showFlatNbtSuppressStepModes, DEFAULT_SHOW_FLAT_NBT_SUPPRESS_STEP_MODES);
+  const [mixedStepReachableTop, setMixedStepReachableTop] = usePersistedState(LS_KEYS.mixedStepReachableTop, MIXED_STEP_REACHABLE_TOP);
+  const [maxStepColorBlockLift, setMaxStepColorBlockLift] = usePersistedState(LS_KEYS.maxStepColorBlockLift, MAX_STEP_COLOR_BLOCK_LIFT,
+    stored => Number.isSafeInteger(stored) && stored >= 0 ? Math.min(SUPPRESS_STEP_LIMITS.maxLift, stored) : MAX_STEP_COLOR_BLOCK_LIFT);
   const [sharedBuildMode, setSharedBuildMode] = useState<BuildMode | null>(null);
   const flatSuppressStepsEnabled = showFlatNbtSuppressStepModes ||
     (buildMode === sharedBuildMode && isSuppressStepsBuildMode(buildMode));
-  const [markSuppressLoadSpotsInSchematic, setMarkSuppressLoadSpotsInSchematic] = useState(() =>
-    loadCached(LS_KEYS.markSuppressLoadSpotsInSchematic, DEFAULT_MARK_SUPPRESS_LOAD_SPOTS_IN_SCHEMATIC),
+  const [markSuppressLoadSpotsInSchematic, setMarkSuppressLoadSpotsInSchematic] =
+    usePersistedState(LS_KEYS.markSuppressLoadSpotsInSchematic, DEFAULT_MARK_SUPPRESS_LOAD_SPOTS_IN_SCHEMATIC);
+  const [suppressLoadSpotMarkerBlock, setSuppressLoadSpotMarkerBlock] = usePersistedState<SuppressLoadSpotMarkerBlock>(
+    LS_KEYS.suppressLoadSpotMarkerBlock, DEFAULT_SUPPRESS_LOAD_SPOT_MARKER_BLOCK,
+    stored => SUPPRESS_LOAD_SPOT_MARKER_BLOCK_OPTIONS.includes(stored) ? stored : DEFAULT_SUPPRESS_LOAD_SPOT_MARKER_BLOCK,
   );
-  const [suppressLoadSpotMarkerBlock, setSuppressLoadSpotMarkerBlock] = useState<SuppressLoadSpotMarkerBlock>(() => {
-    const stored = loadCached(LS_KEYS.suppressLoadSpotMarkerBlock, DEFAULT_SUPPRESS_LOAD_SPOT_MARKER_BLOCK);
-    return SUPPRESS_LOAD_SPOT_MARKER_BLOCK_OPTIONS.includes(stored as SuppressLoadSpotMarkerBlock)
-      ? stored as SuppressLoadSpotMarkerBlock
-      : DEFAULT_SUPPRESS_LOAD_SPOT_MARKER_BLOCK;
-  });
-  const [autoScalePixelArt, setAutoScalePixelArt] = useState(() =>
-    loadCached(LS_KEYS.autoScalePixelArt, DEFAULT_AUTO_SCALE_PIXEL_ART),
-  );
-  const [pixelArtScaleMode, setPixelArtScaleMode] = useState<PixelArtScaleMode>(() => {
-    const stored = loadCached(LS_KEYS.pixelArtScaleMode, DEFAULT_PIXEL_ART_SCALE_MODE);
-    return PIXEL_ART_SCALE_MODE_OPTIONS.includes(stored as PixelArtScaleMode)
-      ? stored as PixelArtScaleMode : DEFAULT_PIXEL_ART_SCALE_MODE;
-  });
+  const [autoScalePixelArt, setAutoScalePixelArt] = usePersistedState(LS_KEYS.autoScalePixelArt, DEFAULT_AUTO_SCALE_PIXEL_ART);
+  const [pixelArtScaleMode, setPixelArtScaleMode] = usePersistedState<PixelArtScaleMode>(LS_KEYS.pixelArtScaleMode, DEFAULT_PIXEL_ART_SCALE_MODE,
+    stored => PIXEL_ART_SCALE_MODE_OPTIONS.includes(stored) ? stored : DEFAULT_PIXEL_ART_SCALE_MODE);
   const [invalidDimensionsStrategyOverride, setInvalidDimensionsStrategyOverride] =
     useState<InvalidDimensionsStrategy | null>(null);
-  const [autoFixInvalidDimensions, setAutoFixInvalidDimensions] = useState(() =>
-    loadCached(LS_KEYS.autoFixInvalidDimensions, DEFAULT_AUTO_FIX_INVALID_DIMENSIONS),
+  const [autoFixInvalidDimensions, setAutoFixInvalidDimensions] = usePersistedState(LS_KEYS.autoFixInvalidDimensions, DEFAULT_AUTO_FIX_INVALID_DIMENSIONS);
+  const [invalidDimensionsStrategy, setInvalidDimensionsStrategy] = usePersistedState<InvalidDimensionsStrategy>(
+    LS_KEYS.invalidDimensionsStrategy, DEFAULT_INVALID_DIMENSIONS_STRATEGY,
+    stored => INVALID_DIMENSIONS_STRATEGY_OPTIONS.includes(stored) ? stored : DEFAULT_INVALID_DIMENSIONS_STRATEGY,
   );
-  const [invalidDimensionsStrategy, setInvalidDimensionsStrategy] = useState<InvalidDimensionsStrategy>(() => {
-    const stored = loadCached(LS_KEYS.invalidDimensionsStrategy, DEFAULT_INVALID_DIMENSIONS_STRATEGY);
-    return INVALID_DIMENSIONS_STRATEGY_OPTIONS.includes(stored as InvalidDimensionsStrategy)
-      ? stored as InvalidDimensionsStrategy
-      : DEFAULT_INVALID_DIMENSIONS_STRATEGY;
-  });
   const [invalidColorsPaletteOverride, setInvalidColorsPaletteOverride] = useState<InvalidColorsPalette | null>(null);
-  const [autoFixInvalidColors, setAutoFixInvalidColors] = useState(() =>
-    loadCached(LS_KEYS.autoFixInvalidColors, DEFAULT_AUTO_FIX_INVALID_COLORS),
-  );
-  const [invalidColorsPalette, setInvalidColorsPalette] = useState<InvalidColorsPalette>(() => {
-    const stored = loadCached(LS_KEYS.invalidColorsPalette, DEFAULT_INVALID_COLORS_PALETTE);
-    return INVALID_COLORS_PALETTE_OPTIONS.includes(stored as InvalidColorsPalette)
-      ? stored as InvalidColorsPalette
-      : DEFAULT_INVALID_COLORS_PALETTE;
-  });
-  const [minecraftVersion, setMinecraftVersion] = useState<MinecraftVersion>(() => {
-    const stored = loadCached(LS_KEYS.minecraftVersion, DEFAULT_MINECRAFT_VERSION);
-    return Object.hasOwn(MINECRAFT_VERSIONS, stored) ? stored as MinecraftVersion : DEFAULT_MINECRAFT_VERSION;
-  });
+  const [autoFixInvalidColors, setAutoFixInvalidColors] = usePersistedState(LS_KEYS.autoFixInvalidColors, DEFAULT_AUTO_FIX_INVALID_COLORS);
+  const [invalidColorsPalette, setInvalidColorsPalette] = usePersistedState<InvalidColorsPalette>(LS_KEYS.invalidColorsPalette, DEFAULT_INVALID_COLORS_PALETTE,
+    stored => INVALID_COLORS_PALETTE_OPTIONS.includes(stored) ? stored : DEFAULT_INVALID_COLORS_PALETTE);
+  const [minecraftVersion, setMinecraftVersion] = usePersistedState<MinecraftVersion>(LS_KEYS.minecraftVersion, DEFAULT_MINECRAFT_VERSION,
+    stored => Object.hasOwn(MINECRAFT_VERSIONS, stored) ? stored : DEFAULT_MINECRAFT_VERSION);
   // Error actions retarget just the loaded image; the saved settings are untouched.
   const effectiveInvalidDimensionsMode = invalidDimensionsStrategyOverride
     ?? (autoFixInvalidDimensions ? invalidDimensionsStrategy : "reject");
@@ -1043,82 +1015,7 @@ const Index = () => {
       localStorage.setItem(LS_KEYS.presets, JSON.stringify(persistedPresets));
     } catch { /* Presets remain usable in memory when storage is blocked or full. */ }
   }, [presets, activeIdx, currentPresetIsUnsavedAuto, presetDirty, savedPresetNames, savedPresetSnapshot]);
-  const savedSettings = useRef<Record<string, unknown>>({});
-  useEffect(() => {
-    const settings = {
-      [LS_KEYS.activePreset]: preset.name,
-      [LS_KEYS.supportFiller]: supportFillerBlock,
-      [LS_KEYS.growthCover]: growthCoverBlock,
-      [LS_KEYS.shadeFiller]: shadeFillerBlock,
-      [LS_KEYS.crubTechShadeBreakableFiller]: crubTechShadeBreakableFillerBlock,
-      [LS_KEYS.crubTechShadePushableFiller]: crubTechShadePushableFillerBlock,
-      [LS_KEYS.suppress2LayerLateFiller]: suppress2LayerLateFillerBlock,
-      [LS_KEYS.dominateVoidFiller]: dominateVoidFillerBlock,
-      [LS_KEYS.recessiveVoidFiller]: recessiveVoidFillerBlock,
-      [LS_KEYS.buildMode]: preferredBuildMode,
-      [LS_KEYS.supportMode]: preferredSupportMode,
-      [LS_KEYS.suppressStepDirection]: suppressStepDirection,
-      [LS_KEYS.suppressCenterOut]: suppressCenterOut,
-      [LS_KEYS.vsFillerLoadSpotDirection]: vsFillerLoadSpotDirection,
-      [LS_KEYS.paletteSeed]: proPaletteSeed,
-      [LS_KEYS.partyMinHeight]: partyMinHeight,
-      [LS_KEYS.layerGap]: layerGap,
-      [LS_KEYS.suppress2LayerLatePairsGap]: suppress2LayerLatePairsGap,
-      [LS_KEYS.crubTech]: crubTech,
-      [LS_KEYS.mixSteps]: mixSteps,
-      [LS_KEYS.keepSuppressExtras]: keepSuppressExtras,
-      [LS_KEYS.lightWaterDrop]: lightWaterDrop,
-      [LS_KEYS.flatWaterDrop]: flatWaterDrop,
-      [LS_KEYS.darkWaterDrop]: darkWaterDrop,
-      [LS_KEYS.buildAtWorldMinY]: buildAtWorldMinY,
-      [LS_KEYS.showVsFillersInPreview]: showVsFillersInPreview,
-      [LS_KEYS.showIds]: showIds,
-      [LS_KEYS.showNames]: showNames,
-      [LS_KEYS.showOptions]: showOptions,
-      [LS_KEYS.blockDisplayMode]: blockDisplayMode,
-      [LS_KEYS.blockColExpanded]: blockColExpanded,
-      [LS_KEYS.sortKey]: sortKey,
-      [LS_KEYS.sortDir]: sortDir,
-      [LS_KEYS.showStacks]: showStacks,
-      [LS_KEYS.maxPerSplit]: showMaxPerSplit,
-      [LS_KEYS.joinTiles]: joinTiles,
-      [LS_KEYS.columnOrder]: columnOrder,
-      [LS_KEYS.showTransparentRow]: showTransparentRow,
-      [LS_KEYS.showExcludedBlocks]: showExcludedBlocks,
-      [LS_KEYS.showMapArtHash]: showMapArtHash,
-      [LS_KEYS.collapseDuplicateNbtPaletteStates]: collapseDuplicateNbtPaletteStates,
-      [LS_KEYS.forceXZ128]: forceXZ128,
-      [LS_KEYS.forceZ129]: forceZ129,
-      [LS_KEYS.applySupportFloorYs]: applySupportFloorYs,
-      [LS_KEYS.belowPlatformWater]: belowPlatformWater,
-      [LS_KEYS.skipEmptySuppressSteps]: skipEmptySuppressSteps,
-      [LS_KEYS.minSuppressStepOffset]: minSuppressStepOffset,
-      [LS_KEYS.uniformSuppressStepSpacing]: uniformSuppressStepSpacing,
-      [LS_KEYS.showAlignmentReminder]: showAlignmentReminder,
-      [LS_KEYS.showNooblineWarnings]: showNooblineWarnings,
-      [LS_KEYS.showVsFillerWarnings]: showVsFillerWarnings,
-      [LS_KEYS.showLiftSupportNotice]: showLiftSupportNotice,
-      [LS_KEYS.showFlatNbtSuppressStepModes]: showFlatNbtSuppressStepModes,
-      [LS_KEYS.mixedStepReachableTop]: mixedStepReachableTop,
-      [LS_KEYS.maxStepColorBlockLift]: maxStepColorBlockLift,
-      [LS_KEYS.markSuppressLoadSpotsInSchematic]: markSuppressLoadSpotsInSchematic,
-      [LS_KEYS.suppressLoadSpotMarkerBlock]: suppressLoadSpotMarkerBlock,
-      [LS_KEYS.autoScalePixelArt]: autoScalePixelArt,
-      [LS_KEYS.pixelArtScaleMode]: pixelArtScaleMode,
-      [LS_KEYS.autoFixInvalidDimensions]: autoFixInvalidDimensions,
-      [LS_KEYS.invalidDimensionsStrategy]: invalidDimensionsStrategy,
-      [LS_KEYS.autoFixInvalidColors]: autoFixInvalidColors,
-      [LS_KEYS.invalidColorsPalette]: invalidColorsPalette,
-      [LS_KEYS.minecraftVersion]: minecraftVersion,
-    };
-    try {
-      for (const [key, value] of Object.entries(settings)) {
-        if (savedSettings.current[key] === value) continue;
-        localStorage.setItem(key, JSON.stringify(value));
-        savedSettings.current[key] = value;
-      }
-    } catch { /* Persistence must not interrupt the current session. */ }
-  });
+  useEffect(() => saveCached(LS_KEYS.activePreset, preset.name), [preset.name]);
 
   const showPaletteSeedToggle = buildModeUsesPaletteSeed(buildMode);
   const paletteSeedOffset = useMemo(
