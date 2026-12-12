@@ -104,7 +104,7 @@ for (const block of [...added, ...addedHidden]) {
   assert(isBlockAvailable(block, 5023), block);
   for (const version of versions.filter(version => MINECRAFT_VERSIONS[version].dataVersion < 5023)) assert(!isBlockAvailable(block, MINECRAFT_VERSIONS[version].dataVersion), `${version}: ${block}`);
 }
-assert.deepEqual(latest.blocks.flat().filter(block => !wilderness.blocks.flat().includes(block)), ["packed_ice_bricks", "brittle_ice", "ice_crystal", "snow_bricks", "icicle[attached=true]", "calcite_pillar", "polished_calcite", "polished_calcite_bricks", "chiseled_soulshale"]);
+assert.deepEqual(latest.blocks.flat().filter(block => !wilderness.blocks.flat().includes(block)), ["packed_ice_bricks", "brittle_ice", "ice_crystal", "icicle[attached=true]", "snow_bricks", "calcite_pillar", "polished_calcite", "polished_calcite_bricks", "chiseled_soulshale"]);
 assert.deepEqual(latest.blocks[36].slice(1, 5), ["calcite", "calcite_pillar", "polished_calcite", "polished_calcite_bricks"]);
 const snapshotIce = ["chiseled_packed_ice", "packed_ice_brick_slab", "packed_ice_brick_stairs", "packed_ice_brick_wall"];
 const snapshotSnow = ["snow_brick_slab", "snow_brick_stairs", "snow_brick_wall"];
@@ -131,8 +131,10 @@ for (const block of ["brittle_ice", "packed_ice_bricks", ...snapshotIce]) {
   assert.equal(getVersionedSelections({ 5: block }, "26.4")[5], block);
   assert([...latest.blocks[5], ...latest.excluded[5]].includes(block));
 }
-for (const [id, block] of [[5, "ice_crystal"], [17, "icicle[attached=true]"]] as const) {
-  assert.equal(latest.blocks[id].at(-1), block);
+// The icicle was light blue in the snapshots; the release gave it the ice color.
+assert.deepEqual(latest.blocks[5].slice(-2), ["ice_crystal", "icicle[attached=true]"]);
+assert(!latest.blocks[17].some(block => block.startsWith("icicle")));
+for (const [id, block] of [[5, "ice_crystal"], [5, "icicle[attached=true]"]] as const) {
   assert(isFragileBlock(block));
   assert(!isBlockAvailable(block, MINECRAFT_VERSIONS["26.4"].dataVersion - 1));
   assert(isBlockAvailable(block, MINECRAFT_VERSIONS["26.4"].dataVersion));

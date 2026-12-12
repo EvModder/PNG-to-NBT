@@ -1,9 +1,9 @@
 {
   "target": {
     "version": "26.4",
-    "label": "26.4.s8",
-    "dataVersion": 5128,
-    "catalogHash": "bb6c2c40781686832eeda6c440bc59855dd9c40d88bc9c9cc01d015d83c8151d",
+    "label": "26.4",
+    "dataVersion": 5136,
+    "catalogHash": "faa9ea548d7db9e38603890eea5cf9ace2cada819f13332774044bf705d08863",
     "policyHash": "04ee906a7e39111f3a2a6fd40f49110938b80ec02ab02107eeaace79c0240253"
   },
   "implementations": [
@@ -307,5 +307,5 @@
       "note": "Open gates and some extended piston orientations remain vanilla solid materials. The runtime omits these custom sign/cake bases conservatively; piston movement is not simulated."
     }
   ],
-  "registryHash": "3d5de949c532d2eae84226a73b3f8299362ef3d7df7e4ce0209af81547c5e481"
+  "registryHash": "2f600e8e7f8b2b129256607534d7d85c0c0cfa3e20fa47b5ed66909545e52506"
 }
