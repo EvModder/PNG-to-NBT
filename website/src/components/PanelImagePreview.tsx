@@ -522,6 +522,8 @@ export function PanelImagePreview({
         className="hidden"
         onChange={e => {
           const file = e.target.files?.[0];
+          // Cleared so that picking the same file again, after editing it, loads it again.
+          e.target.value = "";
           if (file) handleFile(file);
         }}
       />

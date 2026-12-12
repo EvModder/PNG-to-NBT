@@ -2668,7 +2668,6 @@ const Index = () => {
     setTileSelectionAnchorIndex(null);
     setColRangeEnabled(false);
     setShowUnusedColors(false);
-    if (fileRef.current) fileRef.current.value = "";
   };
 
   const isLikelyLossyImageFile = useCallback((file: File) => {
@@ -2829,7 +2828,6 @@ const Index = () => {
           setSelectedTileIndices([]);
           setTileSelectionAnchorIndex(null);
           setColRangeEnabled(false);
-          if (fileRef.current) fileRef.current.value = "";
         });
     },
     [getLossyImageFormatLabel, isLikelyLossyImageFile, sortKey],
