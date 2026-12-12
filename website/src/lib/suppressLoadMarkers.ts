@@ -72,7 +72,9 @@ function getLoadSpotCoordinate(
   }
 }
 
+// At 127 blocks only dominant pixels reload, up to 15 to either side of the player's line.
 const VS_FILLER_LOAD_SPOT_DISTANCE = 127;
+const VS_FILLER_LOAD_SPOT_REACH = 15;
 
 const DOMINANT_SPARSE_LOAD_SPOT_OFFSETS_ODD = [15, 41, 65, 89, 113] as const;
 const DOMINANT_SPARSE_LOAD_SPOT_OFFSETS_EVEN = [14, 40, 64, 88, 112] as const;
@@ -130,29 +132,6 @@ function buildSparseDominantLoadSpotMarkers(
     });
 }
 
-function buildDirectLoadSpotMarkers(
-  coords: readonly SparseLoadSpotTarget[],
-  markerLine: number,
-  stepDirection: SuppressStepDirection,
-  markerY: number,
-  blockName: string,
-): LoadSpotMarkerEntry[] {
-  const seen = new Set<string>();
-  const markers: LoadSpotMarkerEntry[] = [];
-
-  for (const coord of coords) {
-    const marker = isXAxisDirection(stepDirection)
-      ? { x: markerLine, y: markerY, z: coord.z, blockName }
-      : { x: coord.x, y: markerY, z: markerLine, blockName };
-    const key = `${marker.x},${marker.y},${marker.z}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    markers.push(marker);
-  }
-
-  return markers;
-}
-
 function getJigsawOrientation(direction: SuppressStepDirection): "up_north" | "up_south" | "up_east" | "up_west" {
   switch (direction) {
     case SuppressStepDirection.NorthToSouth:
@@ -200,7 +179,10 @@ function getShapeMarkerY(shape: GeneratedShape): number | null {
       if (y < minSupportFloorY) minSupportFloorY = y;
     }
   }
-  return Number.isFinite(minSupportFloorY) ? minSupportFloorY + 1 : null;
+  if (Number.isFinite(minSupportFloorY)) return minSupportFloorY + 1;
+  // A build at the world's lowest Y has no floor; its own lowest layer stands in.
+  const minY = Math.min(...shape.parts.map(part => part.bounds.minY));
+  return Number.isFinite(minY) ? minY : null;
 }
 
 function getMaxSupportFloorY(shape: GeneratedShape): number | null {
@@ -358,6 +340,45 @@ function buildSuppressStepLoadSpotMarkers(
   return markers;
 }
 
+// The fewest spots on one line that reach every target of its row, or column, of pixels.
+// Each prefers a target's own column, so the spot and the pixels it reloads line up.
+function pickVsFillerLoadSpots(targets: readonly number[], isBlocked: (coord: number) => boolean): number[] {
+  const sorted = [...new Set(targets)].sort((a, b) => a - b);
+  const spots: number[] = [];
+  for (let i = 0; i < sorted.length;) {
+    const first = sorted[i];
+    // The farthest usable spot from the first target left covers the most targets after it.
+    let farthest = Math.min(MAP_SIZE - 1, first + VS_FILLER_LOAD_SPOT_REACH);
+    while (isBlocked(farthest) && farthest > Math.max(0, first - VS_FILLER_LOAD_SPOT_REACH)) --farthest;
+    let end = i;
+    while (end < sorted.length && sorted[end] <= farthest + VS_FILLER_LOAD_SPOT_REACH) ++end;
+    const last = sorted[end - 1], middle = (first + last) / 2;
+    const served = new Set(sorted.slice(i, end));
+    let best = farthest;
+    const rank = (coord: number) => (served.has(coord) ? 0 : MAP_SIZE) + Math.abs(coord - middle);
+    for (let coord = Math.max(0, last - VS_FILLER_LOAD_SPOT_REACH); coord < farthest; ++coord) {
+      if (!isBlocked(coord) && rank(coord) < rank(best)) best = coord;
+    }
+    spots.push(best);
+    i = end;
+  }
+  return spots;
+}
+
+// The Y above the top block of each column, the row north of the build included.
+function getColumnTopYs(shape: GeneratedShape): Map<number, number> {
+  const tops = new Map<number, number>();
+  for (const part of shape.parts) {
+    for (const [coord] of part.cells) {
+      const [x, y, z] = parseShapeCoordKey(coord);
+      if (x < 0 || x >= MAP_SIZE || z < -1 || z >= MAP_SIZE) continue;
+      const column = x * (MAP_SIZE + 1) + z + 1;
+      if ((tops.get(column) ?? -Infinity) <= y) tops.set(column, y + 1);
+    }
+  }
+  return tops;
+}
+
 function buildVsFillerLoadSpotMarkers(
   shape: GeneratedShape,
   stepDirection: SuppressStepDirection,
@@ -368,51 +389,37 @@ function buildVsFillerLoadSpotMarkers(
   const markerY = getShapeMarkerY(shape);
   if (markerY === null) return [];
 
-  const loadSpotDistance = VS_FILLER_LOAD_SPOT_DISTANCE;
-  const groupedTargets = new Map<number, SparseLoadSpotTarget[]>();
+  const xAxis = isXAxisDirection(stepDirection);
+  const blockName = orientLoadSpotMarkerBlockName(markerBlockName, stepDirection);
+  // One line of spots per row, or column, of pixels to reload: 127 blocks from it.
+  const lines = new Map<number, { targets: number[]; unsafe: Set<number> }>();
 
   for (const { x, z, role } of collectFillerRolePixels(shape, VS_FILLER_LOAD_SPOT_ROLES)) {
-    const targetX = x;
-    const targetZ = role === FillerRole.ShadeVoidDominant ? z : z + 1;
+    // VS-1 reloads its own transparent pixel; VS-2 reloads the color pixel south of it.
+    const reloadsFiller = role === FillerRole.ShadeVoidDominant;
+    const targetZ = reloadsFiller ? z : z + 1;
     if (targetZ >= MAP_SIZE) {
       throw new Error(`Invalid VS load spot target z ${targetZ}; expected within [0, ${MAP_SIZE - 1}]`);
     }
-    const sourceLine = isXAxisDirection(stepDirection) ? x : z;
-    const markerLine = getLoadSpotCoordinate(stepDirection, sourceLine, loadSpotDistance);
-    const existingGroup = groupedTargets.get(markerLine);
-    if (existingGroup) {
-      existingGroup.push({ x: targetX, z: targetZ });
-    } else {
-      groupedTargets.set(markerLine, [{ x: targetX, z: targetZ }]);
-    }
+    const markerLine = getLoadSpotCoordinate(stepDirection, xAxis ? x : targetZ, VS_FILLER_LOAD_SPOT_DISTANCE);
+    let line = lines.get(markerLine);
+    if (!line) lines.set(markerLine, line = { targets: [], unsafe: new Set() });
+    line.targets.push(xAxis ? targetZ : x);
+    // The pair's other pixel must keep its shade.
+    // Where it lies between the player and the target, a spot in its own column would reload it too.
+    if (stepDirection === (reloadsFiller ? SuppressStepDirection.NorthToSouth : SuppressStepDirection.SouthToNorth)) line.unsafe.add(x);
   }
 
-  const occupied = new Set<string>();
+  let columnTopYs: Map<number, number> | undefined;
   const markers: LoadSpotMarkerEntry[] = [];
-  for (const [markerLine, coords] of groupedTargets) {
-    const directMarkers = buildDirectLoadSpotMarkers(
-      coords,
-      markerLine,
-      stepDirection,
-      markerY,
-      orientLoadSpotMarkerBlockName(markerBlockName, stepDirection),
-    );
-    const sparseMarkers = buildSparseDominantLoadSpotMarkers(
-      coords,
-      markerLine,
-      stepDirection,
-      markerY,
-      orientLoadSpotMarkerBlockName(markerBlockName, stepDirection),
-    );
-    const chosenMarkers = directMarkers.length <= sparseMarkers.length
-      ? directMarkers
-      : sparseMarkers;
-
-    for (const marker of chosenMarkers) {
-      const key = `${marker.x},${marker.y},${marker.z}`;
-      if (occupied.has(key)) continue;
-      occupied.add(key);
-      markers.push(marker);
+  for (const [markerLine, { targets, unsafe }] of lines) {
+    // Markers are an overlay, never built.
+    // Where the line crosses the build, each sits on top of its column rather than inside it.
+    const crossesBuild = markerLine >= (xAxis ? 0 : -1) && markerLine < MAP_SIZE;
+    for (const coord of pickVsFillerLoadSpots(targets, coord => unsafe.has(coord))) {
+      const [x, z] = xAxis ? [markerLine, coord] : [coord, markerLine];
+      const y = crossesBuild ? (columnTopYs ??= getColumnTopYs(shape)).get(x * (MAP_SIZE + 1) + z + 1) ?? markerY : markerY;
+      markers.push({ x, y, z, blockName });
     }
   }
 

@@ -58,7 +58,6 @@ for (const support of Object.values(SupportMode)) for (const crubTech of [false,
   }
 }
 
-const VS_FILLER_LOAD_SPOT_ORTHOGONAL_REACH = 14;
 const CRUBTECH_WATER_COLOR_BLOCK = "glass_pane[east=true,north=true,south=true,west=true,waterlogged=true]";
 const CRUBTECH_EXPORT_GLASS_PANE = "minecraft:glass_pane[east=true,north=true,south=true,west=true]";
 const CRUBTECH_EXPORT_WATERLOGGED_GLASS_PANE = "minecraft:glass_pane[east=true,north=true,south=true,west=true,waterlogged=true]";
@@ -356,59 +355,69 @@ async function assertSharedSupportMaterialCounts(): Promise<void> {
   }
 }
 
-function assertVsSparseMarkerCoverage(
-  z: number,
-  role: FillerRole,
-  expectedMarkerXs: readonly number[],
-): void {
-  const cells = new Map<number, FillerRole[]>();
-  const targetZ = role === FillerRole.ShadeVoidDominant ? z : z + 1;
-  for (let x = 0; x < MAP_SIZE; ++x) {
-    if (((x + targetZ) & 1) !== 1) continue;
-    cells.set(toShapeCoordKey(x, 64, z), [role]);
-  }
-  const shape: GeneratedShape = {
-    parts: [{
-      cells,
-      bounds: {
-        minY: 64,
-        maxY: 64,
-        minZ: z,
-        maxZ: z,
-      },
-      supportFloorYs: new Set<number>([63]),
-    }],
-    partType: ShapePartType.SingleColumn,
-    splitExportNames: null,
-    suppressedTransparentVsCollisionCount: 0,
-  };
-  const markers = buildSuppressLoadSpotMarkers(
-    shape,
-    BuildMode.StaircaseClassic,
-    SuppressStepDirection.NorthToSouth,
-    {
-      markSuppressLoadSpotsInSchematic: true,
-      suppressLoadSpotMarkerBlock: "jigsaw",
-    },
-  );
-  const markerXs = markers.map(marker => marker.x).sort((a, b) => a - b);
-  const expectedXs = [...expectedMarkerXs];
-
-  if (markerXs.length !== expectedXs.length || markerXs.some((x, index) => x !== expectedXs[index])) {
-    throw new Error(`Unexpected VS sparse marker Xs for z=${z}: got [${markerXs.join(", ")}], expected [${expectedXs.join(", ")}]`);
-  }
-
-  for (let x = 0; x < MAP_SIZE; ++x) {
-    if (((x + targetZ) & 1) !== 1) continue;
-    if (!markerXs.some(markerX => Math.abs(markerX - x) <= VS_FILLER_LOAD_SPOT_ORTHOGONAL_REACH)) {
-      throw new Error(`VS sparse marker coverage gap for z=${z}, role=${role} at x=${x}`);
-    }
-  }
+// A row's spots are the fewest that reach its targets, each in a target's column where one fits.
+function assertVsFillerLoadSpotChoice(): void {
+  const shape = buildTestShape([
+    // VS-1 reloads its own pixel; its color pixel lies toward the player, so the spot shifts one column.
+    { x: 9, y: 64, z: 2, cell: [FillerRole.ShadeVoidDominant] },
+    // VS-2 reloads the pixel south of it. 2 and 30 share a spot between them; 34 and 66 are too far apart.
+    ...[2, 30, 34, 66].map(x => ({ x, y: 64, z: 0, cell: [FillerRole.ShadeVoidRecessive] })),
+  ]);
+  shape.parts[0].supportFloorYs = new Set([63]);
+  const markers = buildSuppressLoadSpotMarkers(shape, BuildMode.StaircaseClassic, SuppressStepDirection.NorthToSouth,
+    { markSuppressLoadSpotsInSchematic: true, suppressLoadSpotMarkerBlock: "jigsaw" });
+  assert.deepEqual(markers.map(marker => [marker.x, marker.y, marker.z]).sort((a, b) => a[2] - b[2] || a[0] - b[0]),
+    [[16, 64, 128], [34, 64, 128], [66, 64, 128], [8, 64, 129]]);
 }
 
-function assertVsSparseMarkerInvariants(): void {
-  assertVsSparseMarkerCoverage(0, FillerRole.ShadeVoidRecessive, [14, 40, 64, 88, 112]);
-  assertVsSparseMarkerCoverage(1, FillerRole.ShadeVoidRecessive, [15, 41, 65, 89, 113]);
+// Worked one row at a time in the chosen direction, the spots reload every VS target and never the pixel paired with it.
+function assertVsFillerLoadSpotPixels(): void {
+  let seed = 24680;
+  const next = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) >>> 8;
+  const grid: ColorGrid = Array.from({ length: MAP_SIZE }, () => Array.from({ length: MAP_SIZE }, () =>
+    next() % 30 === 0 ? TRANSPARENT_COLOR : { id: 1, isCustom: false, shade: next() % 3 as Shade }));
+  const mode = BuildMode.StaircaseClassic;
+  for (const buildAtWorldMinY of [false, true]) {
+    const shape = generateShapeMap(grid, undefined, false, true, false,
+      { layerGap: 5, selectedMode: mode, selectedStepDirection: SuppressStepDirection.EastToWest, buildAtWorldMinY })[mode]!;
+    const cells = shape.parts.flatMap(part => [...part.cells]);
+    const occupied = new Set(cells.map(([coord]) => coord));
+    const fillers = cells.flatMap(([coord, cell]) => {
+      if (!Array.isArray(cell)) return [];
+      const [x, , z] = parseShapeCoordKey(coord), placedFirst = cell.includes(FillerRole.ShadeVoidDominant);
+      return placedFirst || cell.includes(FillerRole.ShadeVoidRecessive) ? [{ x, z, placedFirst }] : [];
+    });
+    assert(fillers.some(filler => filler.placedFirst) && fillers.some(filler => !filler.placedFirst));
+    for (const direction of Object.values(SuppressStepDirection)) {
+      const xAxis = direction === SuppressStepDirection.EastToWest || direction === SuppressStepDirection.WestToEast;
+      const forward = direction === SuppressStepDirection.WestToEast || direction === SuppressStepDirection.NorthToSouth;
+      const markers = buildSuppressLoadSpotMarkers(shape, mode, direction, { markSuppressLoadSpotsInSchematic: true, suppressLoadSpotMarkerBlock: "jigsaw" });
+      assert(!markers.some(({ x, y, z }) => occupied.has(toShapeCoordKey(x, y, z))), `${direction}: a marker shares a build block's cell`);
+      const pairs = fillers.map(({ x, z, placedFirst }) => {
+        const target = placedFirst ? z : z + 1;
+        return { target: x * MAP_SIZE + target, other: x * MAP_SIZE + (placedFirst ? z + 1 : z), row: xAxis ? x : target, placedFirst, loaded: false };
+      });
+      const rows = [...new Set(pairs.map(pair => pair.row))].sort((a, b) => forward ? a - b : b - a);
+      for (const row of rows) {
+        const line = row + (forward ? 127 : -127), reloaded = new Set<number>();
+        for (const spot of markers) {
+          if ((xAxis ? spot.x : spot.z) !== line) continue;
+          for (let x = 0; x < MAP_SIZE; ++x) for (let z = 0; z < MAP_SIZE; ++z) {
+            const distance = (x - spot.x) ** 2 + (z - spot.z) ** 2;
+            if (distance < 128 ** 2 && (distance <= 126 ** 2 || ((x + z) & 1) === 1)) reloaded.add(x * MAP_SIZE + z);
+          }
+        }
+        for (const pair of pairs) {
+          // VS-1 leaves for good at its row; VS-2 is only there during its row.
+          const changed = pair.placedFirst ? (pair.row - row) * (forward ? 1 : -1) <= 0 : pair.row === row;
+          if (changed) pair.loaded ||= reloaded.has(pair.target);
+          assert(!changed || !reloaded.has(pair.other), `${direction}: row ${row} reloads a pixel that must keep its shade`);
+          assert(changed || pair.placedFirst || !pair.loaded || !reloaded.has(pair.target), `${direction}: row ${row} reloads a finished VS-2 pixel`);
+        }
+      }
+      assert(pairs.every(pair => pair.loaded), `${direction}: some VS targets are never reloaded`);
+    }
+  }
 }
 
 async function assertTripwireInvariants(): Promise<void> {
@@ -694,9 +703,9 @@ async function assertWestEastSlopeExportInvariant(): Promise<void> {
     parts: [{
       cells: new Map<number, ShapeCell>([
         [toShapeCoordKey(0, 0, 0), { id: 1, isCustom: false }],
-        [toShapeCoordKey(5, 1, 0), [FillerRole.ShadeVoidDominant]],
+        [toShapeCoordKey(5, 1, 1), [FillerRole.ShadeVoidDominant]],
       ]),
-      bounds: { minY: 0, maxY: 1, minZ: 0, maxZ: 0 },
+      bounds: { minY: 0, maxY: 1, minZ: 0, maxZ: 1 },
       supportFloorYs: new Set<number>([0]),
     }],
     partType: ShapePartType.SingleColumn,
@@ -3191,7 +3200,8 @@ async function main(): Promise<number> {
   assertUploadStatsMatchGridStats();
   assertWorldMinYRegroupingIsListed();
   await assertSharedSupportMaterialCounts();
-  assertVsSparseMarkerInvariants();
+  assertVsFillerLoadSpotChoice();
+  assertVsFillerLoadSpotPixels();
   await assertMixedStepSupportInvariants();
   await assertMixedStepSupportPairs();
   assertGroundedStepReuse();

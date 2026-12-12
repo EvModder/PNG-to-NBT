@@ -573,7 +573,7 @@ async function buildSplitEntries(
 }
 
 function getLoadSpotMarkers(shape: GeneratedShape, options: ExportOptions) {
-  return buildSuppressLoadSpotMarkers(shape, options.buildMode, options.suppressStepDirection, {
+  const markers = buildSuppressLoadSpotMarkers(shape, options.buildMode, options.suppressStepDirection, {
     markSuppressLoadSpotsInSchematic: options.markSuppressLoadSpotsInSchematic,
     suppressLoadSpotMarkerBlock: options.suppressLoadSpotMarkerBlock,
     crubTech: options.crubTech,
@@ -581,6 +581,10 @@ function getLoadSpotMarkers(shape: GeneratedShape, options: ExportOptions) {
     keepSuppressExtras: options.keepSuppressExtras,
     suppress2LayerLatePairY: options.suppress2LayerLatePairY,
   });
+  // A marker among the build's columns follows their slope.
+  const slope = getWestEastSlope(options);
+  if (slope) for (const marker of markers) if (marker.z >= -1 && marker.z < MAP_SIZE) marker.y += slope(marker.x);
+  return markers;
 }
 
 function assembleCombinedExportBlocks(
