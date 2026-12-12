@@ -298,8 +298,8 @@ export const enCatalog = {
     } as PluralForms,
   },
   upload: {
-    title: "Image Preview",
-    placeholder: "Click or drop a 128×128 image",
+    title: "MapArt Preview",
+    placeholder: "Click, drop, or paste an image",
     showVsFillersToggle: "Show VS-Fillers:",
     showVsFillersTooltip: "Overlay non-transparent VS-Filler spots on the image preview.",
     copyImageUrlTitle: "Copy shareable image URL",
@@ -408,9 +408,9 @@ export const enCatalog = {
       other: "Shade/Support-Pushable should remain pushable by piston/slime ({value})\n{count} CrubTech placements use it",
     } as PluralForms,
     waterSideSupportInvalid:
-      "Support filler is invalid ({value})\nSome water-side supports require a color_id=0 block, so those placements will not be counted or exported",
+      "Support filler is invalid ({value})\nWater-side color_id=0 supports are left out",
     waterSideSupportNotColorIdZero:
-      "Support filler is not color_id=0 ({value})\nSome water-side supports require a color_id=0 block, so those placements will not be counted or exported",
+      "Support filler is not color_id=0 ({value})\nWater-side supports that need it are left out",
     fragileSupportOverrideWarning: "{blockId} requires support from",
     chooseSupportBlock: "Set support to",
     autoPickSupports: "Auto-pick valid supports",

@@ -281,8 +281,8 @@ export const esCatalog = {
     } as PluralForms,
   },
   upload: {
-    title: "Vista previa de imagen",
-    placeholder: "Haz clic o suelta una imagen de 128×128",
+    title: "Vista previa del MapArt",
+    placeholder: "Haz clic, suelta o pega una imagen",
     showVsFillersToggle: "Mostrar VS-Rellenos:",
     showVsFillersTooltip: "Superpone los puntos no transparentes de VS-Relleno sobre la vista previa de la imagen.",
     copyImageUrlTitle: "Copiar la URL compartible de la imagen",
@@ -391,9 +391,9 @@ export const esCatalog = {
       other: "Sombra/Soporte-Empujable debería seguir siendo empujable por pistón/slime ({value})\n{count} colocaciones de CrubTech lo usan",
     } as PluralForms,
     waterSideSupportInvalid:
-      "El relleno de soporte no es válido ({value})\nAlgunos soportes laterales de agua requieren un bloque color_id=0, así que esas colocaciones no se contarán ni se exportarán",
+      "El relleno de soporte no es válido ({value})\nSe omiten los soportes laterales de agua color_id=0",
     waterSideSupportNotColorIdZero:
-      "El relleno de soporte no es color_id=0 ({value})\nAlgunos soportes laterales de agua requieren un bloque color_id=0, así que esas colocaciones no se contarán ni se exportarán",
+      "El relleno de soporte no es color_id=0 ({value})\nSe omiten los soportes laterales de agua que lo requieren",
     fragileSupportOverrideWarning: "{blockId} requiere soporte de",
     chooseSupportBlock: "Usa como soporte",
     autoPickSupports: "Elegir soportes válidos automáticamente",
