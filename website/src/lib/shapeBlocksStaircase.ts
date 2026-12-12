@@ -1103,6 +1103,11 @@ export function applyStaircaseVariantParty<T extends PositionedEntry>(
   const minFeas = Array<number | undefined>(colorGrid[0].length);
   const maxFeas = Array<number | undefined>(colorGrid[0].length);
   const assignedTopY = Array<number | undefined>(colorGrid[0].length);
+  // Each row's bounds and its relation to the row south of it, looked up once per column: the height checks run often.
+  const lowerByZ = new Int32Array(colorGrid[0].length);
+  const upperByZ = new Int32Array(colorGrid[0].length);
+  const relByZ = new Int8Array(colorGrid[0].length);
+  const NO_EDGE = 2;
   const columns = groupBlocksByColumn(blocks);
   // Difference constraints on a line: rising/equal edges propagate south, falling/equal edges north.
   // Two passes give the least feasible top heights.
@@ -1182,24 +1187,25 @@ export function applyStaircaseVariantParty<T extends PositionedEntry>(
       if (south.shade === Shade.Flat) return 0;
       return -1;
     };
-    const isColumnValid = (topY: readonly (number | undefined)[]): boolean => {
-      for (const z of primaryZs) {
+    for (let z = 0; z < colorGrid[0].length; ++z) {
+      lowerByZ[z] = lowerBound(z);
+      upperByZ[z] = upperBound(z);
+      relByZ[z] = edgeRel(z) ?? NO_EDGE;
+    }
+    // Rows fromZ to toZ whose height is out of bounds, plus those at the wrong height against the row south of them.
+    const countBroken = (topY: readonly (number | undefined)[], fromZ: number, toZ: number): number => {
+      let broken = 0;
+      for (let z = fromZ; z <= toZ; ++z) {
         const y = topY[z];
-        if (y === undefined || y < lowerBound(z) || y > upperBound(z)) return false;
+        if (hasPrimary(z) && (y === undefined || y < lowerByZ[z] || y > upperByZ[z])) ++broken;
+        const rel = relByZ[z];
+        const yS = topY[z + 1];
+        if (rel === NO_EDGE || y === undefined || yS === undefined) continue;
+        if (rel === 0 ? yS !== y : rel === 1 ? yS <= y : yS >= y) ++broken;
       }
-      for (let northZ = 0; northZ < colorGrid[0].length - 1; ++northZ) {
-        const rel = edgeRel(northZ);
-        if (rel === null) continue;
-        const southZ = northZ + 1;
-        const yN = topY[northZ];
-        const yS = topY[southZ];
-        if (yN === undefined || yS === undefined) continue;
-        if (rel === 0 && yS !== yN) return false;
-        if (rel === 1 && !(yS > yN)) return false;
-        if (rel === -1 && !(yS < yN)) return false;
-      }
-      return true;
+      return broken;
     };
+    const lastZ = colorGrid[0].length - 1;
 
     interface Segment { start: number; end: number; dir: -1 | 1 }
     const segments: Segment[] = [];
@@ -1367,9 +1373,15 @@ export function applyStaircaseVariantParty<T extends PositionedEntry>(
       uniqueEndpoints.set(key, endpoint);
     }
 
+    let broken = countBroken(assignedTopY, 0, lastZ);
     for (const endpoint of uniqueEndpoints.values()) {
       const zList = endpoint.zList.filter(z => assignedTopY[z] !== undefined);
       if (zList.length === 0) continue;
+      // Moving these rows changes only their own checks and that of the row north of them, so only those are repeated.
+      const fromZ = Math.max(0, Math.min(...zList) - 1);
+      const toZ = Math.max(...zList);
+      const brokenElsewhere = broken - countBroken(assignedTopY, fromZ, toZ);
+      const isColumnValid = () => brokenElsewhere === 0 && countBroken(assignedTopY, fromZ, toZ) === 0;
       const snapshot = new Map<number, number>();
       for (const z of zList) snapshot.set(z, assignedTopY[z]!);
       const minY = Math.max(...zList.map(z => lowerBound(z)));
@@ -1383,21 +1395,22 @@ export function applyStaircaseVariantParty<T extends PositionedEntry>(
       if (limit >= 1) {
         for (const z of zList) assignedTopY[z] = snapshot.get(z)! + direction;
         // Rigid translation gives linear bounds: after d=1 passes, valid distances form a prefix.
-        if (isColumnValid(assignedTopY)) {
+        if (isColumnValid()) {
           maxMove = 1;
           while (maxMove < limit) {
             const distance = Math.ceil((maxMove + limit) / 2);
             for (const z of zList) assignedTopY[z] = snapshot.get(z)! + direction * distance;
-            if (isColumnValid(assignedTopY)) maxMove = distance;
+            if (isColumnValid()) maxMove = distance;
             else limit = distance - 1;
           }
         }
       }
       const chosen = randomInt(0, maxMove);
       for (const z of zList) assignedTopY[z] = snapshot.get(z)! + direction * chosen;
+      broken = brokenElsewhere + countBroken(assignedTopY, fromZ, toZ);
     }
 
-    if (!isColumnValid(assignedTopY)) {
+    if (broken !== 0) {
       assignedTopY.fill(undefined);
       for (let z = 0; z < colorGrid[0].length; ++z) {
         if (!hasPrimary(z)) continue;
@@ -1418,7 +1431,7 @@ export function applyStaircaseVariantParty<T extends PositionedEntry>(
       }
     }
 
-    if (!isColumnValid(assignedTopY)) {
+    if (countBroken(assignedTopY, 0, lastZ) !== 0) {
       assignedTopY.fill(undefined);
       for (const z of primaryZs) {
         const y = origMaxY[z];
