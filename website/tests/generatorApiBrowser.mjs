@@ -230,12 +230,14 @@ try {
           assert.equal(await page.getByRole("spinbutton", { name: /^Y change per W→E run/ }).inputValue(), "0", "Slope starts inactive");
           assert.equal(await run.getAttribute("min"), "1");
           assert.equal(await run.getAttribute("max"), "127");
-          await run.fill("0");
+          // A typed value is applied, and clamped, once it is committed.
+          const commit = async (field, value) => { await field.fill(value); await field.press("Enter"); };
+          await commit(run, "0");
           assert.equal(await run.inputValue(), "1", "UI clamps below-minimum values");
-          await run.fill("128");
+          await commit(run, "128");
           assert.equal(await run.inputValue(), "127", "UI clamps above-maximum values");
-          await run.fill(String(settings.westEastSlope.run));
-          await page.getByRole("spinbutton", { name: /^Y change per W→E run/ }).fill(String(settings.westEastSlope.rise));
+          await commit(run, String(settings.westEastSlope.run));
+          await commit(page.getByRole("spinbutton", { name: /^Y change per W→E run/ }), String(settings.westEastSlope.rise));
         }
         const downloadPromise = page.waitForEvent("download");
         await button.click();

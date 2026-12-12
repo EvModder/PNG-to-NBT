@@ -8,6 +8,8 @@
  */
 import { Fragment, type ReactNode } from "react";
 import { Droplets, ArrowDownToLine, Printer, Pickaxe, Recycle } from "lucide-react";
+import { NumberField } from "@/components/NumberField";
+import { MAX_WATER_DROP } from "@/data/defaultSettings";
 import { Shade } from "@/data/mapColors";
 import { messages } from "@/lib/messages";
 import { BuildMode, SuppressStepDirection } from "@/types/conversion";
@@ -214,12 +216,12 @@ export function ToolbarBuildSettings({
                   <span className="inline-flex items-center"><ArrowDownToLine className="h-3 w-3 -mr-px" />:</span>
                 </span>
                 <span className="sr-only">{ariaLabel}</span>
-                <input
-                  type="number"
+                <NumberField
                   min={0}
+                  max={MAX_WATER_DROP}
                   value={value}
                   disabled={waterDropControlsDisabled}
-                  onChange={e => setNormalizedWaterDrop(shade, parseInt(e.target.value) || 0)}
+                  onCommit={drop => setNormalizedWaterDrop(shade, drop)}
                   title={tooltip}
                   aria-label={ariaLabel}
                   className="bg-input border border-border rounded px-1 h-6 text-foreground text-xs w-12 text-center disabled:cursor-not-allowed"
@@ -243,13 +245,12 @@ export function ToolbarBuildSettings({
           >
             {messages.buildMode.latePairsGapLabel}
           </span>
-          <input
-            type="number"
+          <NumberField
             min={1}
             max={maxLatePairsGap}
             value={Math.max(1, Math.min(maxLatePairsGap, latePairsGap))}
             disabled={latePairsGapDisabled}
-            onChange={e => setLatePairsGap(Math.max(1, Math.min(maxLatePairsGap, parseInt(e.target.value) || 1)))}
+            onCommit={setLatePairsGap}
             title={messages.buildMode.latePairsGapTooltip}
             className="bg-input border border-border rounded px-1 h-6 text-foreground text-xs w-12 text-center disabled:opacity-55 disabled:cursor-not-allowed"
           />
@@ -269,13 +270,12 @@ export function ToolbarBuildSettings({
           >
             {messages.buildMode.layerGapLabel}
           </span>
-          <input
-            type="number"
+          <NumberField
             min={minLayerGap}
             max={20}
             value={layerGap}
             disabled={layerGapDisabled}
-            onChange={e => setLayerGap(Math.max(minLayerGap, Math.min(20, parseInt(e.target.value) || 5)))}
+            onCommit={setLayerGap}
             title={messages.buildMode.layerGapTooltip}
             className="bg-input border border-border rounded px-1 h-6 text-foreground text-xs w-12 text-center disabled:opacity-55 disabled:cursor-not-allowed"
           />

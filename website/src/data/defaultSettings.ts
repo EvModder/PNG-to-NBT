@@ -13,6 +13,7 @@
  * - InvalidColorsPalette
  * - SUPPRESS_LOAD_SPOT_MARKER_BLOCK_OPTIONS
  * - SuppressLoadSpotMarkerBlock
+ * - MAX_WATER_DROP
  *
  * Callers:
  * - src/Index.tsx
@@ -20,6 +21,7 @@
  * - src/components/ImageColorNotice.tsx
  * - src/components/PanelImagePreview.tsx
  * - src/components/SecretsSettingsDialog.tsx
+ * - src/components/ToolbarBuildSettings.tsx
  * - src/components/ToolbarFillerSettings.tsx
  * - src/lib/blockSupport.ts
  * - src/lib/colorGridParsing.ts
@@ -98,6 +100,7 @@ export const DEFAULT_DARK_WATER_DROP = 4;
 export const DEFAULT_CRUBTECH_LIGHT_WATER_DROP = 7;
 export const DEFAULT_CRUBTECH_FLAT_WATER_DROP = 14;
 export const DEFAULT_CRUBTECH_DARK_WATER_DROP = 24;
+export const MAX_WATER_DROP = 64;
 export const DEFAULT_BUILD_AT_WORLD_MIN_Y = true;
 
 // Callers:

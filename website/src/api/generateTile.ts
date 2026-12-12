@@ -136,7 +136,7 @@ function resolveOptions(raw: GenerationOptions = {}) {
   integer(options.maxBlockLift, 0, defaults.SUPPRESS_STEP_LIMITS.maxLift, "maxBlockLift");
   integer(options.minStepOffset, defaults.SUPPRESS_STEP_LIMITS.minOffset, defaults.SUPPRESS_STEP_LIMITS.maxOffset, "minStepOffset");
   requireInput(Array.isArray(options.waterDrops) && options.waterDrops.length === 3, "waterDrops must contain dark, flat and light drops");
-  for (const drop of options.waterDrops) integer(drop, 0, 64, "waterDrops");
+  for (const drop of options.waterDrops) integer(drop, 0, defaults.MAX_WATER_DROP, "waterDrops");
   if (options.westEastSlope !== undefined) {
     record(options.westEastSlope, "westEastSlope");
     requireInput(Object.keys(options.westEastSlope).every(key => key === "run" || key === "rise"), "Unknown westEastSlope option");
@@ -245,7 +245,7 @@ export async function generateTile(request: GenerateTileRequest): Promise<Genera
   options.skipEmptySteps &&= !options.keepExtras;
   options.assumeSupportFloor = shouldAssumeSupportFloor(options.assumeSupportFloor, mode, options.support, options.supportBlock);
   options.waterDrops = normalizeUsedWaterDrops(options.waterDrops, shades);
-  requireInput(options.waterDrops.every(drop => drop <= 64), "Used water shades need distinct drops within 0-64");
+  requireInput(options.waterDrops.every(drop => drop <= defaults.MAX_WATER_DROP), "Used water shades need distinct drops within 0-64");
   const waterBlock = normalizeBlockId(selectedBlocks[WATER_BASE_INDEX]);
   const directWater = waterBlock === "water", iceWater = waterBlock === "ice";
   const waterSetting = resolveTileWaterSetting(derived, mode, options.belowPlatformWater, options.crubTech, directWater, options.waterDrops);

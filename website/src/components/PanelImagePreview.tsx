@@ -11,6 +11,7 @@ import { SupportMode } from "@/types/ui";
 import { Trash2 } from "lucide-react";
 import type { InvalidDimensionsStrategy, InvalidColorsPalette } from "@/data/defaultSettings";
 import { ImageColorNotice, isColorCorrectionNotice } from "@/components/ImageColorNotice";
+import { NumberField } from "@/components/NumberField";
 import { PreviewCanvas } from "@/components/PreviewCanvas";
 import type { PreviewPixelMask, PreviewPixelReplacement } from "@/lib/previewImageEdits";
 import { getTargetTileDimensions } from "@/lib/colorGridParsing";
@@ -825,22 +826,20 @@ export function PanelImagePreview({
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px]">
                 <label className="inline-flex items-center gap-1" title={messages.preview.westEastSlopeRunTitle}>
                   <span className="font-mono font-semibold text-foreground text-xs w-8 text-center shrink-0">W→E</span>
-                  <input
-                    type="number"
+                  <NumberField
                     min={1}
                     max={127}
                     value={westEastSlopeRun}
-                    onChange={event => setWestEastSlopeRun(Number.parseInt(event.target.value, 10))}
+                    onCommit={setWestEastSlopeRun}
                     aria-label={messages.preview.westEastSlopeRunTitle}
                     className="bg-input border border-border rounded px-1 h-6 text-foreground text-xs w-12 text-center"
                   />
                 </label>
                 <label className="inline-flex items-center gap-1" title={messages.preview.westEastSlopeRiseTitle}>
                   <span className="font-mono font-semibold text-foreground text-xs w-5 text-center shrink-0">↑↓</span>
-                  <input
-                    type="number"
+                  <NumberField
                     value={westEastSlopeRise}
-                    onChange={event => setWestEastSlopeRise(Number.parseInt(event.target.value, 10))}
+                    onCommit={setWestEastSlopeRise}
                     aria-label={messages.preview.westEastSlopeRiseTitle}
                     className="bg-input border border-border rounded px-1 h-6 text-foreground text-xs w-12 text-center"
                   />
