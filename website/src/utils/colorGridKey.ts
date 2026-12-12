@@ -18,13 +18,8 @@ export function getColorGridCacheKey(colorGrid: ColorGrid): string {
   for (let x = 0; x < MAP_SIZE; ++x) {
     for (let z = 0; z < MAP_SIZE; ++z) {
       const color = colorGrid[x][z];
-      if (color === TRANSPARENT_COLOR) {
-        mixUint32(hashState, 0);
-        continue;
-      }
-      mixUint32(hashState, color.isCustom ? 1 : 0);
-      mixUint32(hashState, color.id);
-      mixUint32(hashState, color.shade);
+      // One word per pixel, so that no two grids mix the same sequence.
+      mixUint32(hashState, color === TRANSPARENT_COLOR ? 0 : ((color.id << 3) | (color.isCustom ? 4 : 0) | color.shade) + 1);
     }
   }
   return getHashId(hashState);
