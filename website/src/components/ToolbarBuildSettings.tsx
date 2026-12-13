@@ -50,7 +50,6 @@ export type ToolbarBuildSettingsProps = {
   setCrubTech: (value: boolean) => void;
   showLatePairsGapControl: boolean;
   latePairsGap: number;
-  maxLatePairsGap: number;
   latePairsGapDisabled: boolean;
   setLatePairsGap: (value: number) => void;
   showMixStepsToggle: boolean;
@@ -151,7 +150,6 @@ export function ToolbarBuildSettings({
   setCrubTech,
   showLatePairsGapControl,
   latePairsGap,
-  maxLatePairsGap,
   latePairsGapDisabled,
   setLatePairsGap,
   showMixStepsToggle,
@@ -247,8 +245,8 @@ export function ToolbarBuildSettings({
           </span>
           <NumberField
             min={1}
-            max={maxLatePairsGap}
-            value={Math.max(1, Math.min(maxLatePairsGap, latePairsGap))}
+            max={TWO_LAYER_LIMITS.maxLatePairsGap}
+            value={latePairsGap}
             disabled={latePairsGapDisabled}
             onCommit={setLatePairsGap}
             title={messages.buildMode.latePairsGapTooltip}

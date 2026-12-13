@@ -61,10 +61,9 @@ export function getTwoLayerSpacing(
   const minLayerGap = Math.max(minimumLayerGap, support === SupportMode.Fragile || support === SupportMode.All ? 3 : 2);
   layerGap = crubTech ? DEFAULT_CRUBTECH_LAYER_GAP : Math.max(minLayerGap, layerGap);
   const upperY = Math.max(1, layerGap);
-  const maxLatePairsGap = Math.max(1, TWO_LAYER_LIMITS.maxLatePairY - upperY);
   const requestedGap = Number.isFinite(latePairsGap) ? Math.trunc(latePairsGap) : DEFAULT_SUPPRESS_2LAYER_LATE_PAIRS_GAP;
-  latePairsGap = crubTech ? DEFAULT_CRUBTECH_LATE_PAIRS_GAP : Math.max(1, Math.min(maxLatePairsGap, requestedGap));
-  return { minLayerGap, layerGap, maxLatePairsGap, latePairsGap, latePairY: upperY + latePairsGap };
+  latePairsGap = crubTech ? DEFAULT_CRUBTECH_LATE_PAIRS_GAP : Math.max(1, Math.min(TWO_LAYER_LIMITS.maxLatePairsGap, requestedGap));
+  return { minLayerGap, layerGap, latePairsGap, latePairY: upperY + latePairsGap };
 }
 
 export const WATER_DROP_INPUT_ORDER = [Shade.Light, Shade.Flat, Shade.Dark] as const;

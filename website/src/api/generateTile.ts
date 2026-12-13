@@ -131,8 +131,8 @@ function resolveOptions(raw: GenerationOptions = {}) {
   const direction = enumValue(options.direction, Object.values(SuppressStepDirection), "direction");
   const support = enumValue(options.support, Object.values(SupportMode), "support mode");
   enumValue(options.loadSpotBlock, defaults.SUPPRESS_LOAD_SPOT_MARKER_BLOCK_OPTIONS, "load-spot block");
-  integer(options.layerGap, 2, defaults.TWO_LAYER_LIMITS.maxLatePairY - 1, "layerGap");
-  integer(options.latePairsGap, 1, defaults.TWO_LAYER_LIMITS.maxLatePairY - 1, "latePairsGap");
+  integer(options.layerGap, 2, defaults.TWO_LAYER_LIMITS.maxLayerGap, "layerGap");
+  integer(options.latePairsGap, 1, defaults.TWO_LAYER_LIMITS.maxLatePairsGap, "latePairsGap");
   integer(options.maxBlockLift, 0, defaults.SUPPRESS_STEP_LIMITS.maxLift, "maxBlockLift");
   integer(options.minStepOffset, defaults.SUPPRESS_STEP_LIMITS.minOffset, defaults.SUPPRESS_STEP_LIMITS.maxOffset, "minStepOffset");
   requireInput(Array.isArray(options.waterDrops) && options.waterDrops.length === 3, "waterDrops must contain dark, flat and light drops");

@@ -277,7 +277,7 @@ function clampWestEastSlopeRun(value: number): number {
 
 function clampWestEastSlopeRise(value: number): number {
   const nextValue = Number.isFinite(value) ? Math.trunc(value) : DEFAULT_WEST_EAST_SLOPE_RISE;
-  return nextValue;
+  return Math.max(-WEST_EAST_SLOPE_LIMITS.maxRise, Math.min(WEST_EAST_SLOPE_LIMITS.maxRise, nextValue));
 }
 
 type TileSelectionModifiers = {
@@ -1137,7 +1137,7 @@ const Index = () => {
   );
   const crubTechControlsCurrent2LayerSettings = imageValid && crubTech && isCrubTechBuildMode(buildMode);
   const crubTechControlsLatePairsGap = crubTechControlsCurrent2LayerSettings;
-  const { minLayerGap, layerGap: effectiveLayerGap, maxLatePairsGap: maxSuppress2LayerLatePairsGap,
+  const { minLayerGap, layerGap: effectiveLayerGap,
     latePairsGap: effectiveSuppress2LayerLatePairsGap, latePairY: effectiveSuppress2LayerLatePairY } =
     getTwoLayerSpacing(supportMode, layerGap, suppress2LayerLatePairsGap, crubTechControlsCurrent2LayerSettings, environmentalPalette?.minimumLayerGap);
   const { layerGap: calcEffectiveLayerGap, latePairY: calcEffectiveSuppress2LayerLatePairY } =
@@ -3178,7 +3178,6 @@ const Index = () => {
     setCrubTech: setCrubTechWithPreset,
     showLatePairsGapControl,
     latePairsGap: effectiveSuppress2LayerLatePairsGap,
-    maxLatePairsGap: maxSuppress2LayerLatePairsGap,
     latePairsGapDisabled: crubTechControlsLatePairsGap,
     setLatePairsGap: setSuppress2LayerLatePairsGap,
     showMixStepsToggle,

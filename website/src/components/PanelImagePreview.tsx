@@ -838,6 +838,8 @@ export function PanelImagePreview({
                 <label className="inline-flex items-center gap-1" title={messages.preview.westEastSlopeRiseTitle}>
                   <span className="font-mono font-semibold text-foreground text-xs w-5 text-center shrink-0">↑↓</span>
                   <NumberField
+                    min={-WEST_EAST_SLOPE_LIMITS.maxRise}
+                    max={WEST_EAST_SLOPE_LIMITS.maxRise}
                     value={westEastSlopeRise}
                     onCommit={setWestEastSlopeRise}
                     aria-label={messages.preview.westEastSlopeRiseTitle}

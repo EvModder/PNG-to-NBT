@@ -110,10 +110,9 @@ export const DEFAULT_WEST_EAST_SLOPE_RISE = 0;
 // - src/components/SecretsSettingsDialog.tsx
 // - src/components/ToolbarBuildSettings.tsx
 // - src/lib/generationPolicy.ts
-// Layer gap stops at maxLayerGap; a late pair sits no higher than maxLatePairY.
-export const TWO_LAYER_LIMITS = { maxLayerGap: 20, maxLatePairY: 64 } as const;
+export const TWO_LAYER_LIMITS = { maxLayerGap: 99, maxLatePairsGap: 99 } as const;
 export const MAX_WATER_DROP = 64;
-// A run stays inside one map; only the hosted API bounds the rise.
+// A run stays inside one map.
 export const WEST_EAST_SLOPE_LIMITS = { minRun: 1, maxRun: 127, maxRise: 128 } as const;
 export const SUPPRESS_STEP_LIMITS = { minOffset: 1, maxOffset: 20, maxLift: 10 } as const;
 
