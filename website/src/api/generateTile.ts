@@ -339,7 +339,8 @@ export async function generateTile(request: GenerateTileRequest): Promise<Genera
       + (support ? `\n${enCatalog.preview.invalidSupportDetail.replace("{support}", support)}` : "")
       + (spreadable ? `\n${plural(enCatalog.preview.mushroomSpreadCount, spreadable).replace("{count}", String(spreadable))}` : ""));
   }
-  if (neededRoles?.get(FillerRole.SupportWaterSides) && options.support !== SupportMode.None && directWater && !isWaterSideSupportFillerValid(options.supportBlock)) {
+  if (neededRoles?.get(FillerRole.SupportWaterSides) && options.support !== SupportMode.None && directWater && !options.autoPickSupports
+    && !isWaterSideSupportFillerValid(options.supportBlock)) {
     warn("WATER_SUPPORT", "Water-side supports should have transparent map color.");
   }
   if (steps && !eastWest) {

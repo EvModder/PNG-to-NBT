@@ -3222,13 +3222,14 @@ const Index = () => {
     suppressModeOptions,
     shadingMethodTooltip,
   } : null;
-  const showWaterSideSupportWarning =
+  const exposedWaterSidesLeftOut =
     imageValid &&
     !crubTechControlsActive2LayerSettings &&
     (supportMode === SupportMode.All || supportMode === SupportMode.Water) &&
     usesWaterForWater &&
     getSupportModeRoleCount(FillerRole.SupportWaterSides) > 0 &&
     !supportWaterSidesFillerValid;
+  const showWaterSideSupportWarning = exposedWaterSidesLeftOut && !autoPickSupports;
   const supportFillerRequiredCount = getRequiredFillerRoleCount(...activeSupportRoles);
   const hasInGridFillerNeed = suppressFillerCount + lateSuppressFillerCount > 0;
   const inGridShadingCountsAsWarning = hasInGridFillerNeed && isSuppressBuildMode(effectiveBuildMode);
@@ -3240,7 +3241,7 @@ const Index = () => {
   const showSupportFillerInput =
     effectiveSupportMode !== SupportMode.None &&
     !crubTechControlsActive2LayerSettings &&
-    (!imageData || aggregateSupportFillerRequiredCount > 0 || showWaterSideSupportWarning);
+    (!imageData || aggregateSupportFillerRequiredCount > 0 || exposedWaterSidesLeftOut);
   const showShadeFillerControlFamily = !!imageData && (suppressFillerCount + northRowFillerCount) > 0;
   const showShadeFillerInput = showShadeFillerControlFamily && !crubTechControlsActive2LayerSettings;
   const showCrubTechFillerInputs =

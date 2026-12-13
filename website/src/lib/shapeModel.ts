@@ -23,7 +23,7 @@
  */
 import { FRAGILE_SUPPORT_RULES, isFragileBlock } from "@/data/blockFragility";
 import { MINECRAFT_VERSIONS } from "@/data/minecraftVersions";
-import { DEFAULT_CORAL_SUPPORT_BLOCK, DEFAULT_SUPPORT_FILLER_BLOCK } from "@/data/defaultSettings";
+import { DEFAULT_CORAL_SUPPORT_BLOCK, DEFAULT_EXPOSED_WATER_SIDE_SUPPORT_BLOCK, DEFAULT_SUPPORT_FILLER_BLOCK } from "@/data/defaultSettings";
 import { canSupportBlock } from "./blockSupport";
 import { isCoralSupportValid, resolveAssignedFillerName } from "@/lib/fillerRules";
 import { FillerRole } from "@/types/conversion";
@@ -81,6 +81,10 @@ function pickShapeFiller(
   if (options.autoPickSupports && coral && (!blockName || !isCoralSupportValid(blockName))) {
     role = FillerRole.CoralSupport;
     blockName = resolveExportBlockName(DEFAULT_CORAL_SUPPORT_BLOCK);
+  }
+  // An exposed water-side support tops its column, so only a color_id=0 block leaves that pixel and the shade south of it alone.
+  if (options.autoPickSupports && role === FillerRole.SupportWaterSides && !blockName) {
+    blockName = resolveExportBlockName(DEFAULT_EXPOSED_WATER_SIDE_SUPPORT_BLOCK);
   }
   // CrubTech and shading roles keep their own assignments.
   const held = SUBSTITUTABLE_SUPPORTS.has(role) ? supported() : null;

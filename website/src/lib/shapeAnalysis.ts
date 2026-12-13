@@ -240,7 +240,7 @@ function createMaterialResolver(options: MaterialAnalysisOptions) {
       if (!use) {
         const { role, blockName: fillerName } = resolved;
         // A substituted substrate is inventory, but is not the material named in the toolbar.
-        const assignedRole = options.autoPickSupports && fillerName && (resolved.constrainedBlock || role === FillerRole.CoralSupport)
+        const assignedRole = options.autoPickSupports && fillerName && (resolved.constrainedBlock || role === FillerRole.CoralSupport || role === FillerRole.SupportWaterSides)
           && normalizeBlockId(fillerName) !== normalizeBlockId(fillerAssignments.get(role) ?? "") ? undefined : role;
         fillerUses.set(resolved, use = {
           blockId: fillerName ? normalizeBlockId(fillerName) : null,

@@ -338,19 +338,34 @@ async function assertSharedSupportMaterialCounts(): Promise<void> {
       layerGap: 5, selectedMode: mode, selectedStepDirection: SuppressStepDirection.EastToWest,
       waterSetting: { kind: "top-aligned" }, enableWaterConvenience: true,
     })[mode]!;
-    for (const support of ["glass", "cobblestone"]) {
+    // What a map shows of a build: each column's highest block with a map color, then how many supports hold the build up.
+    const mapView = (cells: ParsedStructureBlock[]) => {
+      const tops = new Map<string, ParsedStructureBlock>();
+      for (const cell of cells) {
+        const key = `${cell.x},${cell.z}`;
+        if (cell.blockName !== "minecraft:glass" && !(tops.get(key)!?.y >= cell.y)) tops.set(key, cell);
+      }
+      return [...tops].map(([key, { y, blockName }]) => `${key}:${y}:${blockName}`).sort().join()
+        + cells.filter(cell => /:(glass|cobblestone)$/.test(cell.blockName)).length;
+    };
+    const views: string[] = [];
+    for (const [support, autoPickSupports] of [["glass", false], ["cobblestone", false], ["cobblestone", true]] as const) {
       const options = {
-        selectedBlocks: { 11: "stone", [WATER_BASE_INDEX]: "water" }, selectedBlocksCustom: {}, customColors: [],
+        selectedBlocks: { 11: "stone", [WATER_BASE_INDEX]: "water" }, selectedBlocksCustom: {}, customColors: [], autoPickSupports,
         fillerAssignments: createFillerAssignments(support, "resin_block", "moss_block", "resin_block", "slime_block", "slime_block", "resin_block", SupportMode.Fragile, false, true, false),
         applySupportFloorYs: false, buildMode: mode, baseName: "materials",
         suppressStepDirection: SuppressStepDirection.EastToWest, markSuppressLoadSpotsInSchematic: false,
       };
       const result = await convertToNbt(shape, options);
       const exported = parseStructureBlocks(new Uint8Array(gunzipSync(result.data)));
-      const expected = exported.filter(cell => cell.blockName === `minecraft:${support}`).length;
-      const actual = analyzeMaterialNeeds(waterGrid, shape, options).blockCounts[support] ?? 0;
-      if (actual !== expected) throw new Error(`${mode}/${support}: counted ${actual} supports, exported ${expected}`);
+      const counts = analyzeMaterialNeeds(waterGrid, shape, options).blockCounts;
+      for (const id of autoPickSupports ? [support, "glass"] : [support]) {
+        const expected = exported.filter(cell => cell.blockName === `minecraft:${id}`).length;
+        if ((counts[id] ?? 0) !== expected) throw new Error(`${mode}/${support}: counted ${counts[id]} ${id} supports, exported ${expected}`);
+      }
+      if (support === "glass" || autoPickSupports) views.push(mapView(exported));
     }
+    assert.equal(views[1], views[0], `${mode}: auto-picked glass must place every water-side support without changing the map`);
   }
 }
 

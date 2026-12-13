@@ -701,7 +701,10 @@ export function PanelImagePreview({
         {noFillerWarning && <WarningBanner {...noFillerWarning} tone={noFillerWarning.blocking ? "error" : "warning"} />}
         {lateFillerWarning && <WarningBanner {...lateFillerWarning} tone="warning" />}
         {vsFillerWarning?.invalid && <WarningBanner {...vsFillerWarning} tone="warning" warningHeadline />}
-        {waterSideSupportWarning && <WarningBanner {...waterSideSupportWarning} tone="warning" />}
+        {waterSideSupportWarning && <WarningBanner {...waterSideSupportWarning} tone="warning">
+          <button type="button" className="block underline underline-offset-2 hover:text-foreground"
+            onClick={() => setAutoPickSupports(true)}>{messages.preview.autoPickSupports}</button>
+        </WarningBanner>}
         {placementWarnings.filter(w => !w.world).map(warning => <WarningBanner key={`${warning.text}|${warning.detail ?? ""}`} {...warning} tone="warning">
           {warning.suggestSupportModes && <> [{[SupportMode.Fragile, SupportMode.All].map((mode, i) => (
             <Fragment key={mode}>

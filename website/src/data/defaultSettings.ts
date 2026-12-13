@@ -61,6 +61,7 @@ export const DEFAULT_ACTIVE_PRESET_NAME = "Fullblock";
 export const DEFAULT_SUPPORT_FILLER_BLOCK = "cobblestone";
 export const DEFAULT_GROWTH_COVER_BLOCK = "tripwire";
 export const DEFAULT_CORAL_SUPPORT_BLOCK = "mangrove_roots[waterlogged=true]";
+export const DEFAULT_EXPOSED_WATER_SIDE_SUPPORT_BLOCK = "glass";
 export const DEFAULT_SHADE_FILLER_BLOCK = "resin_block";
 export const DEFAULT_CRUBTECH_SHADE_BREAKABLE_FILLER_BLOCK = "moss_block";
 export const DEFAULT_CRUBTECH_SHADE_PUSHABLE_FILLER_BLOCK = "resin_block";
