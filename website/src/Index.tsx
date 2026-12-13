@@ -785,7 +785,9 @@ const Index = () => {
         "textarea, [contenteditable], input:not([type=checkbox], [type=radio], [type=range], [type=button], [type=submit], [type=reset], [type=color], [type=file])",
       )) return;
       // An open dialog closes itself; so does an open in-page dropdown, whose options take the key.
-      if (event.target instanceof HTMLElement && event.target.closest("[role=dialog], dialog, option")) return;
+      if (event.target instanceof HTMLElement && event.target.closest("dialog, option")) return;
+      // Otherwise the browser goes on to close the dialog this key press opens.
+      event.preventDefault();
       setShowSecretsDialog(true);
     };
     window.addEventListener("keydown", openSecrets);
@@ -4227,8 +4229,7 @@ const Index = () => {
           }}
         />
       )}
-      <SecretsSettingsDialog
-        open={showSecretsDialog}
+      {showSecretsDialog && <SecretsSettingsDialog
         onClose={() => setShowSecretsDialog(false)}
         showTransparentRow={effectiveShowTransparentRow}
         setShowTransparentRow={setShowTransparentRow}
@@ -4292,7 +4293,7 @@ const Index = () => {
         hasPresetColors={hasPresetColors}
         minecraftVersion={minecraftVersion}
         setMinecraftVersion={changeMinecraftVersion}
-      />
+      />}
     </div>
   );
 };

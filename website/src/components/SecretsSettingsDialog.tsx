@@ -5,7 +5,7 @@
  * Callers:
  * - src/Index.tsx
  */
-import type { Dispatch, SetStateAction } from "react";
+import { useEffect, useRef, type Dispatch, type SetStateAction } from "react";
 import { X, Printer, Pickaxe } from "lucide-react";
 import {
   SUPPRESS_LOAD_SPOT_MARKER_BLOCK_OPTIONS,
@@ -23,7 +23,6 @@ import { messages } from "@/lib/messages";
 import { MUTED_SQUARE_ICON_BUTTON_CLASS, PANEL_TITLE_TEXT_CLASS } from "@/data/uiClasses";
 
 type SecretsSettingsDialogProps = {
-  open: boolean;
   onClose: () => void;
   showTransparentRow: boolean;
   setShowTransparentRow: Dispatch<SetStateAction<boolean>>;
@@ -165,7 +164,6 @@ function OptionSelectRow<T extends string>({
 // Callers:
 // - src/Index.tsx
 export function SecretsSettingsDialog({
-  open,
   onClose,
   showTransparentRow,
   setShowTransparentRow,
@@ -230,26 +228,28 @@ export function SecretsSettingsDialog({
   minecraftVersion,
   setMinecraftVersion,
 }: SecretsSettingsDialogProps) {
-  if (!open) return null;
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
   const [liftLabelBefore, liftLabelAfter] = messages.dialogs.options.maxStepColorBlockLift.split("{printerNuker}");
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
-      onClick={onClose}
+    // A click on the dialog itself but outside its box is on the backdrop; its border and scrollbar are inside.
+    <dialog
+      ref={ref}
+      aria-label={messages.dialogs.secretSettingsTitle}
+      onCancel={onClose}
+      onClick={event => {
+        const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
+        const inside = event.clientX >= left && event.clientX < right && event.clientY >= top && event.clientY < bottom;
+        if (event.target === event.currentTarget && !inside) onClose();
+      }}
+      className="m-auto w-[calc(100%-2rem)] max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto bg-card text-foreground border border-border rounded-md shadow-lg backdrop:bg-black/50"
     >
-      <div
-        className="w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto bg-card border border-border rounded-md p-2 shadow-lg [&_:is(h2,span)]:truncate [&_h2]:leading-normal [&_input]:shrink-0"
-        role="dialog"
-        aria-modal="true"
-        aria-label={messages.dialogs.secretSettingsTitle}
-        onKeyDown={event => {
-          if (event.key !== "Escape") return;
-          event.preventDefault();
-          onClose();
-        }}
-        onClick={event => event.stopPropagation()}
-      >
+      <div className="p-2 [&_:is(h2,span)]:truncate [&_h2]:leading-normal [&_input]:shrink-0">
         <div className="flex items-center justify-between mb-2">
           <h2 className={PANEL_TITLE_TEXT_CLASS}>{messages.dialogs.secretSettingsTitle}</h2>
           <button
@@ -476,6 +476,6 @@ export function SecretsSettingsDialog({
           </label>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }
