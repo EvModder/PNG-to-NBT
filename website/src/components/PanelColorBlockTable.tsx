@@ -197,6 +197,12 @@ export const PanelColorBlockTable = memo(function PanelColorBlockTable({
     (idx: number) => getColorRefCount(displayColorCounts, { id: idx, isCustom: false }),
     [displayColorCounts],
   );
+  // The count a row shows: the transparent row's only once it has a block.
+  const getShownRequiredCount = useCallback(
+    (idx: number) => idx !== TRANSPARENCY_BASE_INDEX ? getBaseDisplayRequiredCount(idx)
+      : showTransparentRow && selectedBlocks[idx] ? getBaseSortRequiredCount(idx) : 0,
+    [getBaseDisplayRequiredCount, getBaseSortRequiredCount, selectedBlocks, showTransparentRow],
+  );
   const dragColRef = useRef<ColumnId | null>(null);
   const dragColumnIndicatorRef = useRef<ColumnDragIndicator | null>(null);
   const dataVersion = MINECRAFT_VERSIONS[minecraftVersion].dataVersion;
@@ -214,12 +220,12 @@ export const PanelColorBlockTable = memo(function PanelColorBlockTable({
     if (!hasRequiredCol) return MIN_REQUIRED_COLUMN_WIDTH_PX;
     const maxLen = Math.max(
       0,
-      ...BASE_COLORS.map((_, baseIndex) => getBaseSortRequiredCount(baseIndex))
+      ...BASE_COLORS.map((_, baseIndex) => getShownRequiredCount(baseIndex))
         .filter(count => count > 0)
         .map(count => String(showStacks ? formatStacks(count) : count).length),
     );
     return Math.max(MIN_REQUIRED_COLUMN_WIDTH_PX, maxLen * 6 + 16);
-  }, [getBaseSortRequiredCount, hasRequiredCol, showStacks]);
+  }, [getShownRequiredCount, hasRequiredCol, showStacks]);
 
   const visibleColumns = useMemo(
     () =>
@@ -501,9 +507,7 @@ export const PanelColorBlockTable = memo(function PanelColorBlockTable({
     const displayCustomBlocks = textureCollapsed
       ? (selectedBlock !== "" && selectedIsCustomOption ? [selectedBlock] : [])
       : customBlocks.toSorted();
-    const reqCount = idx === TRANSPARENCY_BASE_INDEX
-      ? (selectedBlock ? getBaseSortRequiredCount(idx) : 0)
-      : getBaseDisplayRequiredCount(idx);
+    const reqCount = getShownRequiredCount(idx);
     const cells: Record<ColumnId, React.ReactNode> = {
       clr: idx === TRANSPARENCY_BASE_INDEX ? <TransparentSwatch key="clr" /> : (
         <ColorSwatch
@@ -676,8 +680,7 @@ export const PanelColorBlockTable = memo(function PanelColorBlockTable({
     displayColorCounts,
     getBlockGroups,
     getBaseColorKey,
-    getBaseDisplayRequiredCount,
-    getBaseSortRequiredCount,
+    getShownRequiredCount,
     formatRequiredCount,
     gridColsStyle,
     hasRequiredCol,
