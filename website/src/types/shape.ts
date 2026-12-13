@@ -101,7 +101,6 @@ export type ShapeCoordKey = number;
 
 // Callers:
 // - src/lib/nbtExport.ts
-// - src/lib/placementWarnings.ts
 // - src/lib/shapeAnalysis.ts
 // - src/lib/shapeGeneration.ts
 // - src/lib/shapeModel.ts

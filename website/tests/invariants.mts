@@ -2773,8 +2773,8 @@ async function assertContextualSupport(): Promise<void> {
     suppressedTransparentVsCollisionCount: 0, parts: [{ bounds: { minY: -3, maxY: 8, minZ: 0, maxZ: 127 }, supportFloorYs: new Set([0]),
       cells: new Map([[toShapeCoordKey(0, height + 1, 0), { id: 1, isCustom: false } as ShapeCell],
         [toShapeCoordKey(0, height, 0), [FillerRole.SupportFragile]]]) }] });
-  const warnings = (shape: GeneratedShape, support: string, assumeFloor = true) => getPlacementWarnings([shape], selections,
-    [{ role: FillerRole.SupportFragile, block: support }], assumeFloor, BuildMode.SuppressStepChecker);
+  const warnings = (shape: GeneratedShape, support: string, assumeFloor = true, belowPlatformWater = false) => getPlacementWarnings([shape], selections,
+    [{ role: FillerRole.SupportFragile, block: support }], assumeFloor, BuildMode.SuppressStepChecker, false, belowPlatformWater);
   for (const support of ["sand", "gravel", "white_concrete_powder", "azalea", "flowering_azalea", "snow[layers=8]", "scaffolding"]) {
     assert.deepEqual(warnings(make(), support).filter(warning => warning.kind !== "snowRisk"), [], `${support}: wildcard floor supports the support material`);
     assert(warnings(make(2), support).some(warning => warning.invalid), `${support}: support material cannot float`);
@@ -2799,13 +2799,14 @@ async function assertContextualSupport(): Promise<void> {
   lily.parts[0].supportFloorYs = new Set([0, 4]);
   lily.parts[0].cells = new Map([[toShapeCoordKey(0, 5, 0), { id: 1, isCustom: false }]]);
   assert.deepEqual(getPlacementWarnings([lily], { ...selections, selectedBlocks: { 1: "lily_pad" } }, [], true,
-    BuildMode.Suppress2Layer), [], "Transparent platforms can provide waterlogged lily-pad supports");
+    BuildMode.Suppress2Layer).map(w => w.kind), ["transparentSupport"], "An assumed glass floor cannot support lily pads");
   const submerged = make();
-  submerged.parts[0].cells.set(toShapeCoordKey(4, -2, 4), { id: 12, isCustom: false });
-  assert(warnings(submerged, "azalea").some(warning => warning.kind === "transparentSupport" && warning.blocks.includes("azalea")));
-  assert(!warnings(submerged, "sand").some(warning => warning.kind === "falling"));
+  assert.deepEqual(warnings(submerged, "azalea"), []);
+  assert(warnings(submerged, "azalea", true, true).some(warning => warning.kind === "transparentSupport" && warning.blocks.includes("azalea")),
+    "Below-platform water requires glass even in a phase without water cells");
+  assert(!warnings(submerged, "sand", true, true).some(warning => warning.kind === "falling"));
   assert(getPlacementWarnings([submerged], selections, [{ role: FillerRole.SupportFragile, block: "azalea" }],
-    true, BuildMode.Flat).some(warning => warning.kind === "transparentSupport"), "Flat mode cannot bypass transparent-water-floor constraints");
+    true, BuildMode.Flat, false, true).some(warning => warning.kind === "transparentSupport"), "Flat mode cannot bypass transparent-water-floor constraints");
 
   const grid: ColorGrid = Array.from({ length: MAP_SIZE }, () => Array.from({ length: MAP_SIZE }, () => ({ id: 2, shade: Shade.Flat, isCustom: false })));
   const shape = generateShapeMap(grid, Shade.Flat, false, false, false, {
@@ -2866,7 +2867,7 @@ function assertPlacementWarnings(): void {
     check(placements, assumeFloor, mode).warnings.map(warning => warning.kind);
   const coveredPlant = check([[0, 1, 0, "oak_sapling"], [0, 2, 0, "tripwire"]], true);
   assert.deepEqual(getPlacementWarnings([coveredPlant.shape], coveredPlant.selections, [], true, BuildMode.Suppress2Layer, true)
-    .map(warning => warning.kind), ["growthCover"], "CrubTech covers need the growth reminder, not a blanket machine warning");
+    .map(warning => warning.kind), ["transparentSupport", "growthCover"], "A growth cover does not let a sapling stand on CrubTech glass");
   assert.deepEqual(kinds([[0, 1, 0, "oak_sapling"], [1, 1, 0, "tube_coral_fan"], [2, 1, 0, "tnt"],
     [3, 1, 0, "redstone_block"]], true, BuildMode.Flat), ["coralSupport", "tntIgnition"], "Assumed floors do not remove actual ignition or hydration hazards");
   assert(kinds([[0, 1, 0, "stone_pressure_plate"]], false, BuildMode.Flat).includes("missingSupport"));

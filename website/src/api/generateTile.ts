@@ -334,7 +334,7 @@ export async function generateTile(request: GenerateTileRequest): Promise<Genera
     requireInput(isCrubTechBreakableValid(options.crubTechBreakableBlock) && isCrubTechPushableValid(options.crubTechPushableBlock), "Invalid CrubTech breakable/pushable fillers");
   }
   for (const { kind, blocks, support, spreadable } of getPlacementWarnings([geometry.supportShape], selections, fillerAssignments,
-    options.assumeSupportFloor, mode, options.crubTech)) {
+    options.assumeSupportFloor, mode, options.crubTech, options.belowPlatformWater)) {
     warn(PLACEMENT_CODES[kind], plural(enCatalog.preview.placementWarnings[kind], blocks.length).replace("{blocks}", blocks.join(", "))
       + (support ? `\n${enCatalog.preview.invalidSupportDetail.replace("{support}", support)}` : "")
       + (spreadable ? `\n${plural(enCatalog.preview.mushroomSpreadCount, spreadable).replace("{count}", String(spreadable))}` : ""));

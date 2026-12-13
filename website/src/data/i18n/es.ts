@@ -475,7 +475,7 @@ export const esCatalog = {
       forceZ129: "Ancho Z siempre 129",
       forceZ129Tooltip: "Incluir siempre espacio para la fila extra de sombreado al norte, aunque no se use.",
       assumeFloor: "Suponer suelo",
-      assumeFloorTooltip: "Omitir los soportes al nivel del suelo en plataformas existentes. Party no supone una plataforma; los mapas planos conservan los soportes elegidos explícitamente.",
+      assumeFloorTooltip: "Omitir los rellenos al nivel de la plataforma. Los pisos sobre agua se consideran de cristal. En las capas superiores solo se supone un piso de cristal con una separación de 3 o más. Party no supone una plataforma; los mapas planos conservan los soportes elegidos explícitamente.",
       belowPlatformWater: "Agua bajo la plataforma",
       belowPlatformWaterTooltip: "Suponer colocaciones de agua bajo la plataforma, con alturas de superficie ajustables para cada tono. Los mapas combinados no tienen plataforma.",
       skipEmptySuppressSteps: "Omitir Suppress-steps vacíos",

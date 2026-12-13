@@ -1695,8 +1695,8 @@ const Index = () => {
 
   // Cached per shape. The banners and the analysis that fills their cache share these settings.
   const checkPlacements = useCallback((shapes: readonly GeneratedShape[]) => getPlacementWarnings(shapes,
-    buildSelections, uiFillerAssignments, effectiveApplySupportFloorYs, effectiveBuildMode, crubTechControlsActive2LayerSettings),
-  [buildSelections, uiFillerAssignments, effectiveApplySupportFloorYs, effectiveBuildMode, crubTechControlsActive2LayerSettings]);
+    buildSelections, uiFillerAssignments, effectiveApplySupportFloorYs, effectiveBuildMode, crubTechControlsActive2LayerSettings, effectiveBelowPlatformWater),
+  [buildSelections, uiFillerAssignments, effectiveApplySupportFloorYs, effectiveBuildMode, crubTechControlsActive2LayerSettings, effectiveBelowPlatformWater]);
   useEffect(() => {
     if (tileGeometryAnalyses.length === 0) {
       previousMaterialInputsRef.current = null;

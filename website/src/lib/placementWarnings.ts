@@ -22,7 +22,7 @@ import { analyzeScaffoldingSupport } from "./shapeAnalysis";
 import { canSupportBlock, getBlockSupport } from "./blockSupport";
 import { createShapeResolver, isShapeColorCell, parseShapeCoordKey, resolveShapeColorBlockName, toShapeCoordKey } from "./shapeModel";
 import { BuildMode, FillerRole, type FillerAssignment } from "@/types/conversion";
-import type { GeneratedShape, ShapeCell, ShapeColorRef, ShapePart } from "@/types/shape";
+import type { GeneratedShape, ShapeCell, ShapeColorRef } from "@/types/shape";
 
 // Display order. true: error (red); false: reminder (yellow).
 const SUPPORT_KINDS = {
@@ -165,39 +165,33 @@ function lightReaches(source: readonly number[], target: readonly number[], rang
   return false;
 }
 
-function hasWaterBelowFloor(part: ShapePart): boolean {
-  const bottomFloor = Math.min(...part.supportFloorYs);
-  return part.cells.entries().some(([coord, cell]) => isShapeColorCell(cell)
-    && !cell.isCustom && cell.id === WATER_BASE_INDEX && parseShapeCoordKey(coord)[1] <= bottomFloor);
-}
-
 // Geometry is immutable: list each part's distinct colors once, so palette edits
 // that touch no checked block skip the per-placement scan.
-const shapePalettes = new WeakMap<GeneratedShape, { colors: ShapeColorRef[]; fillers: boolean; water: boolean }[]>();
+const shapePalettes = new WeakMap<GeneratedShape, { colors: ShapeColorRef[]; fillers: boolean }[]>();
 function getShapePalettes(shape: GeneratedShape) {
   let palettes = shapePalettes.get(shape);
   if (!palettes) shapePalettes.set(shape, palettes = shape.parts.map(part => {
     const colors = new Map<number, ShapeColorRef>();
-    let fillers = false, water = false;
+    let fillers = false;
     for (const cell of part.cells.values()) {
       if (!isShapeColorCell(cell) || cell.fillerRole) fillers = true;
       else if (!colors.has(cell.id * 2 + +cell.isCustom)) colors.set(cell.id * 2 + +cell.isCustom, cell);
-      if (isShapeColorCell(cell) && !cell.isCustom && cell.id === WATER_BASE_INDEX) water = true;
     }
-    return { colors: [...colors.values()], fillers, water };
+    return { colors: [...colors.values()], fillers };
   }));
   return palettes;
 }
 
 export function getPlacementWarnings(
   shapes: readonly GeneratedShape[], selections: ColorBlockSelections, assignments: readonly FillerAssignment[],
-  assumeFloor: boolean, mode: BuildMode, crubTech = false,
+  assumeFloor: boolean, mode: BuildMode, crubTech = false, belowPlatformWater = crubTech,
 ) {
   // Geometry is immutable.
   // Keep a few palette/state variants without retaining discarded images.
   // Unlike material counts, placement warnings must retain state tags in their key.
   // Only blocks a shape places enter its key, so palette edits for other tiles reuse its warnings.
-  const settingsKey = JSON.stringify([selections.minecraftVersion, selections.autoPickSupports, assignments, assumeFloor, crubTech, mode === BuildMode.Flat]);
+  const glassFloor = assumeFloor && belowPlatformWater;
+  const settingsKey = JSON.stringify([selections.minecraftVersion, selections.autoPickSupports, assignments, assumeFloor, crubTech, mode === BuildMode.Flat, glassFloor]);
   const combined = new Map<string, ReturnType<typeof analyzePlacementWarnings>[number]>();
   for (const shape of shapes) {
     let cache = warningCache.get(shape);
@@ -205,7 +199,7 @@ export function getPlacementWarnings(
     const key = JSON.stringify([settingsKey, getShapePalettes(shape).map(({ colors }) => colors.map(color => resolveShapeColorBlockName(color, selections)))]);
     let warnings = cache.get(key);
     if (!warnings) {
-      warnings = analyzePlacementWarnings(shape, selections, assignments, assumeFloor, crubTech, mode === BuildMode.Flat);
+      warnings = analyzePlacementWarnings(shape, selections, assignments, assumeFloor, crubTech, mode === BuildMode.Flat, glassFloor);
       if (cache.size === 8) cache.delete(cache.keys().next().value!);
       cache.set(key, warnings);
     }
@@ -278,13 +272,11 @@ export function placeSelectionWarnings<T extends { kind: Kind; support?: string 
 
 function analyzePlacementWarnings(
   shape: GeneratedShape, selections: ColorBlockSelections, assignments: readonly FillerAssignment[],
-  assumeFloor: boolean, crubTech: boolean, flat: boolean,
+  assumeFloor: boolean, crubTech: boolean, flat: boolean, glassFloor: boolean,
 ): Warning[] {
   const palettes = getShapePalettes(shape);
-  // Only a part with water is searched for water below its floor.
-  const waterBelow = (index: number) => palettes[index].water && hasWaterBelowFloor(shape.parts[index]);
-  const flatPlatform = flat && assumeFloor && shape.parts.every((part, index) => part.supportFloorYs.size === 1
-    && part.bounds.maxY <= Math.min(...part.supportFloorYs) + 1 && !waterBelow(index));
+  const flatPlatform = flat && assumeFloor && !glassFloor && shape.parts.every(part => part.supportFloorYs.size === 1
+    && part.bounds.maxY <= Math.min(...part.supportFloorYs) + 1);
   const issues = Object.fromEntries(KIND_ORDER.map(kind => [kind, new Set<string>()])) as Record<Kind, Set<string>>;
   const invalidSupports = new Map<string, Set<string>>();
   let missingPlacements = 0, spreadable = 0;
@@ -345,10 +337,8 @@ function analyzePlacementWarnings(
       .some(block => block.id in MELT_LIGHT || block.light >= MELT_LIGHT.ice || block.support || block.world
         || block.id === "grass_block" || block.id === "mycelium");
     const bottomFloor = Math.min(...part.supportFloorYs);
-    const waterBelowFloor = assumeFloor && waterBelow(index);
-    // Only the lowest platform can use arbitrary opaque substrates.
-    // Upper platforms and platforms over water need transparent blocks; glass models their support face.
-    const transparentFloor = (y: number) => assumeFloor && part.supportFloorYs.has(y) && (y !== bottomFloor || waterBelowFloor);
+    // Steps share the same physical platform even when water is in a separate part.
+    const transparentFloor = (y: number) => assumeFloor && part.supportFloorYs.has(y) && (y !== bottomFloor || glassFloor);
     // Per-part only: neighboring phases are not simultaneously built at their exported Y positions.
     const blockOf = (coord: number, cell: ShapeCell | undefined, y: number) =>
       describe((cell && resolver.exported(part, coord, cell, assumeFloor)) || (transparentFloor(y) ? "glass" : ""));
@@ -427,8 +417,6 @@ function analyzePlacementWarnings(
         } else if (anchor && anchor !== FACING.down && !attached(anchor[0], anchor[1], anchor[2])) issues.attachmentSupport.add(id);
         // Floors are wildcard substrates unless map visibility constrains them.
         if (block.fragile && !block.falling && id !== "scaffolding" && !platform && anchor === FACING.down
-          // A transparent platform may still be waterlogged; plain glass is only a face proxy.
-          && !(id === "lily_pad" && transparentFloor(y - 1))
           && !canSupport(below, block)) {
           unsupportedBelow();
         }

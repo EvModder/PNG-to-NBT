@@ -492,7 +492,7 @@ export const enCatalog = {
       forceZ129: "Z-width always 129",
       forceZ129Tooltip: "Always include space for the extra north shading row, even when unused.",
       assumeFloor: "Assume floor",
-      assumeFloorTooltip: "Omit floor-level supports on existing platforms. Party assumes no platform; flat maps keep explicitly selected supports.",
+      assumeFloorTooltip: "Omit fillers at platform level. Floors over water count as glass. Upper layers assume glass only at gaps of 3 or more. Party assumes no platform; flat maps keep explicitly selected supports.",
       belowPlatformWater: "Below-platform water",
       belowPlatformWaterTooltip: "Assume water placements below the platform, with adjustable surface heights for each shade. Combined tiles have no platform.",
       skipEmptySuppressSteps: "Skip empty Suppress-steps",
