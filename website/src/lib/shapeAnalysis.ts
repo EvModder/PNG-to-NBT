@@ -152,7 +152,7 @@ export function getScaffoldingDistances(
   // Vertical scaffold connections preserve distance; horizontal ones cost one.
   // No connection propagates downward. Seven horizontal blocks is unsupported.
   const connections = [[0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
-  for (let i = 0; i < queue.length && distances.size < scaffolds.size; i++) {
+  for (let i = 0; i < queue.length; i++) {
     const coord = queue[i];
     const distance = distances.get(coord)!;
     const [x, y, z] = parseShapeCoordKey(coord);

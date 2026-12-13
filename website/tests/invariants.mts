@@ -26,7 +26,7 @@ import { buildSuppressStepPhases, buildTwoLayerLoadPhases } from "@/lib/suppress
 import { generateShapeMap } from "@/lib/shapeGeneration";
 import { countUnsupportedLifts, getGroundedStepColors, getMixedStepSettings, getMixedStepReuse, getMixedStepColor, scopeMixedStepPalette } from "@/lib/mixedStepHeights";
 import { getEnvironmentalSettings, isGrowthCoverEnabled, isGrowthCoverValid } from "@/lib/environmentalSupport";
-import { analyzeFillerNeeds, analyzeMaterialNeeds, analyzeScaffoldingSupport } from "@/lib/shapeAnalysis";
+import { analyzeFillerNeeds, analyzeMaterialNeeds, analyzeScaffoldingSupport, getScaffoldingDistances } from "@/lib/shapeAnalysis";
 import { getBlockSupport, canSupportBlock, getCommonSupportChoices, standsOnFloor } from "@/lib/blockSupport";
 import { FRAGILE_SUPPORT_RULES, isFragileBlock } from "@/data/blockFragility";
 import { MINECRAFT_VERSIONS, type MinecraftVersion } from "@/data/minecraftVersions";
@@ -1274,6 +1274,14 @@ async function assertCrubTechWaterPlatformInvariant(): Promise<void> {
     const count = countBlocks(CRUBTECH_EXPORT_FALLING_WATER, y);
     if (count !== 1) throw new Error(`Expected one CrubTech falling water column block at y=${y}, got ${count}`);
   }
+}
+
+function assertScaffoldingDistanceOrder(): void {
+  const scaffolds = [[0, 2], [1, 0], [1, 1], [1, 2], [2, 2]].map(([x, y]) => toShapeCoordKey(x, y, 0));
+  const stone = toShapeCoordKey(0, 1, 0);
+  const distances = getScaffoldingDistances(new Map(scaffolds.map(coord => [coord, true])),
+    coord => coord === stone ? "stone" : scaffolds.includes(coord) ? "scaffolding" : undefined, new Set([-1]), 0);
+  assert.deepEqual(scaffolds.map(coord => distances.get(coord)), [0, 0, 0, 0, 1], "A grounded stack outranks a side connection found first");
 }
 
 function assertTwoLayerLatePairEligibilityInvariants(): void {
@@ -3236,6 +3244,7 @@ async function main(): Promise<number> {
   assertDefaultLatePairYInvariant();
   await assertTripwireInvariants();
   await assertScaffoldingStateInvariants();
+  assertScaffoldingDistanceOrder();
   await assertPaletteCollapseModeInvariants();
   await assertWestEastSlopeExportInvariant();
   await assertEnvironmentalSupport();
