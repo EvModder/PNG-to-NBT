@@ -268,19 +268,14 @@ function buildFillerCandidates(blocks: ShapeBlock[], occupiedExtraBlocks: ShapeB
     }
   }
 
-  let width = MAP_SIZE, depth = MAP_SIZE;
-  for (const block of blocks) {
-    width = Math.max(width, block.x + 1);
-    depth = Math.max(depth, block.z + 1);
-  }
-  const groundedColumns = Array.from({ length: width }, () => Array<boolean>(depth).fill(false));
+  const groundedColumns = new Set<ColumnCoordKey>();
   const sortedTopEntries = [...maxY.entries()].sort((a, b) => {
     // Packed column keys sort by X; within each X, visit Z south-to-north.
     const columnDelta = Math.floor(a[0] / COLUMN_COORD_Z_SIZE) - Math.floor(b[0] / COLUMN_COORD_Z_SIZE);
     return columnDelta || b[0] - a[0];
   });
-  const hasGroundedNeighborConnection = (coord: ColumnCoordKey, neighborCoord: ColumnCoordKey, neighborX: number, neighborZ: number) => {
-    if (neighborX < 0 || neighborX >= width || neighborZ < 0 || neighborZ >= depth || !groundedColumns[neighborX][neighborZ]) return false;
+  const hasGroundedNeighborConnection = (coord: ColumnCoordKey, neighborCoord: ColumnCoordKey) => {
+    if (!groundedColumns.has(neighborCoord)) return false;
     const currentBottom = minY.get(coord);
     const currentTop = maxY.get(coord);
     const neighborBottom = minY.get(neighborCoord);
@@ -306,15 +301,15 @@ function buildFillerCandidates(blocks: ShapeBlock[], occupiedExtraBlocks: ShapeB
 
     const northStepCandidate = northY !== undefined && y === northY + 1;
     const southStepCandidate = southY !== undefined && y === southY + 1;
-    const hasGroundedSouthNeighbor = hasGroundedNeighborConnection(coord, southCoord, x, z + 1);
-    const hasGroundedWestNeighbor = hasGroundedNeighborConnection(coord, westCoord, x - 1, z);
+    const hasGroundedSouthNeighbor = hasGroundedNeighborConnection(coord, southCoord);
+    const hasGroundedWestNeighbor = hasGroundedNeighborConnection(coord, westCoord);
     const needsStepSupport =
       !hasGroundedWestNeighbor && !hasGroundedSouthNeighbor &&
       (northStepCandidate || southStepCandidate);
     if (needsStepSupport) addCandidate(x, y - 1, z, FillerRole.StairStep);
 
     if (currentBottom === 0 || hasGroundedSouthNeighbor || hasGroundedWestNeighbor || needsStepSupport) {
-      groundedColumns[x][z] = true;
+      groundedColumns.add(coord);
     }
   }
 
