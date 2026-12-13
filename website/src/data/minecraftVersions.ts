@@ -62,7 +62,6 @@ export const MINECRAFT_VERSIONS = {
 // - src/lib/blockId.ts
 // - src/lib/codecPreset.ts
 // - src/lib/minecraftVersion.ts
-// - src/lib/nbtExport.ts
 // - src/lib/presetFallbacks.ts
 // - src/lib/previewImageEdits.ts
 export type MinecraftVersion = keyof typeof MINECRAFT_VERSIONS;

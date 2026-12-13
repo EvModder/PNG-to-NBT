@@ -438,13 +438,12 @@ const older = await exportBytes("1.21.4", { 0: "glass", 6: "iron_block" }, "ston
 const newer = await exportBytes("26.2", { 0: "glass", 6: "iron_block" }, "stone");
 older.writeInt32BE(newer.readInt32BE(17), 17);
 assert.deepEqual(older, newer, "Unchanged blocks must produce identical geometry/palette bytes");
-await assert.rejects(exportBytes("1.21.4", { 0: "glass", 6: "waxed_copper_lantern" }), /unavailable/);
-await assert.rejects(exportBytes("26.2", { 0: "glass", 6: "red_shrub" }), /unavailable/);
+assert((await exportBytes("1.21.4", { 0: "glass", 6: "waxed_copper_lantern" })).includes(Buffer.from("minecraft:waxed_copper_lantern")),
+  "A block newer than the selected version is exported as entered");
 const shrub = await exportBytes("26.3", { 0: "glass", 6: "red_shrub" }, "stone", true, true);
 assert(shrub.includes(Buffer.from("minecraft:red_shrub")));
 assert(shrub.includes(Buffer.from("minecraft:dirt")), "Red shrub needs a soil support replacement");
 for (const block of ["ice_crystal", "icicle[attached=true]", "brittle_ice", "packed_ice_bricks", ...snapshotIce, ...snapshotAdditions.flatMap(([, blocks]) => blocks)]) {
-  await assert.rejects(exportBytes("26.3", { 6: block }), /unavailable/);
   const bytes = await exportBytes("26.4", { 6: block }, "glass");
   assert(bytes.includes(Buffer.from(`minecraft:${block.split("[")[0]}`)));
   if (block.startsWith("icicle")) assert(bytes.includes(Buffer.from("attached\x00\x04true")));

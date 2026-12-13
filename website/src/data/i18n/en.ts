@@ -548,7 +548,6 @@ export const enCatalog = {
     tiffNoImageData: "TIFF file contains no image data",
     genericDecodeFailure: "Unable to decode this image format",
     conversionFailed: "Conversion failed",
-    blockUnavailableInVersion: "{block} is unavailable in Minecraft {version}. Choose another block or version",
     imageSizeError: "Invalid input image dimensions",
     imageSizePadAction: "Pad to {width}×{height}",
     imageSizeCropAction: "Crop to {width}×{height}",

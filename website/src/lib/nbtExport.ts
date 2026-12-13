@@ -22,8 +22,8 @@ import type { GeneratedShape, ShapeColorRef, ShapePart } from "@/types/shape";
 import { CRUBTECH_NOOBLINE_FILLER_BLOCK, buildFillerAssignmentMap } from "./fillerRules";
 import { type ColorBlockSelections } from "./blockId";
 import { gzipCompress, writeStructureNbt } from "@/utils/nbtWriter";
-import { MINECRAFT_VERSIONS, type MinecraftVersion } from "@/data/minecraftVersions";
-import { getVersionedBlockName, isBlockAvailable } from "./minecraftVersion";
+import { MINECRAFT_VERSIONS } from "@/data/minecraftVersions";
+import { getVersionedBlockName } from "./minecraftVersion";
 import { createZip } from "@/utils/zip";
 import { BuildMode, FillerRole, SuppressStepDirection, type FillerAssignment } from "@/types/conversion";
 import { Shade, WATER_BASE_INDEX } from "@/data/mapColors";
@@ -42,7 +42,6 @@ import { appendSuppressClearanceMarkers } from "./suppressClearance";
 import { getScaffoldingDistances } from "./shapeAnalysis";
 
 interface ExportOptions extends ColorBlockSelections {
-  blockUnavailableMessage?: (block: string, version: MinecraftVersion) => string;
   fillerAssignments: FillerAssignment[];
   applySupportFloorYs: boolean;
   collapseDuplicatePaletteStates?: boolean;
@@ -542,18 +541,12 @@ async function writeExportBlocksToNbt(
   options: ExportOptions,
 ): Promise<Uint8Array> {
   const { sizeX, sizeY, sizeZ } = normalizeAndMeasure(blocks, options);
-  const version = options.minecraftVersion ?? DEFAULT_MINECRAFT_VERSION;
-  const dataVersion = MINECRAFT_VERSIONS[version].dataVersion;
+  const dataVersion = MINECRAFT_VERSIONS[options.minecraftVersion ?? DEFAULT_MINECRAFT_VERSION].dataVersion;
   const { paletteBlockIds, stateBlocks } = buildStructurePaletteStateEntries(
     blocks,
     options.collapseDuplicatePaletteStates !== false,
     dataVersion,
   );
-  for (const block of paletteBlockIds) {
-    if (!isBlockAvailable(block, dataVersion)) {
-      throw new Error(options.blockUnavailableMessage?.(block, version) ?? `${block} is unavailable in Minecraft ${version}`);
-    }
-  }
   return gzipCompress(writeStructureNbt(stateBlocks, paletteBlockIds, sizeX, sizeY, sizeZ, dataVersion, DEFAULT_NBT_AUTHOR));
 }
 

@@ -3122,7 +3122,6 @@ const Index = () => {
     twoLayerRequiresLateShading;
   const exportOptions = {
     ...buildSelections,
-    blockUnavailableMessage: messages.parsing.blockUnavailableInVersion,
     fillerAssignments: uiFillerAssignments,
     applySupportFloorYs: effectiveApplySupportFloorYs,
     collapseDuplicatePaletteStates: collapseDuplicateNbtPaletteStates,

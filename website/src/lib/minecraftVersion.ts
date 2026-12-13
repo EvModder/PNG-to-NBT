@@ -41,7 +41,6 @@ export function getVersionedBlockName(block: string, dataVersion: number): strin
 // - src/api/generateTile.ts
 // - src/components/PanelColorBlockTable.tsx
 // - src/lib/codecPresetLegacy.ts
-// - src/lib/nbtExport.ts
 export function isBlockAvailable(block: string, dataVersion: number): boolean {
   const id = blockId(block);
   if (id.includes(":")) return true; // Custom namespaces are outside the vanilla catalog.

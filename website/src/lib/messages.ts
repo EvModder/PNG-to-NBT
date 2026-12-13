@@ -622,9 +622,6 @@ export const messages = {
     tiffNoImageData: catalog.parsing.tiffNoImageData,
     genericDecodeFailure: catalog.parsing.genericDecodeFailure,
     conversionFailed: catalog.parsing.conversionFailed,
-    blockUnavailableInVersion(block: string, version: string): string {
-      return formatTemplate(catalog.parsing.blockUnavailableInVersion, { block, version });
-    },
     imageSizeNotice(width: number, height: number): PaletteNotice {
       return { kind: PaletteNoticeKind.SizeError, width, height };
     },

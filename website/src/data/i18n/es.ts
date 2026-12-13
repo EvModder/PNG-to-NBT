@@ -541,7 +541,6 @@ export const esCatalog = {
     tiffNoImageData: "El archivo TIFF no contiene datos de imagen",
     genericDecodeFailure: "No se puede decodificar este formato de imagen",
     conversionFailed: "La conversión falló",
-    blockUnavailableInVersion: "{block} no está disponible en Minecraft {version}. Elige otro bloque o versión",
     imageSizeError: "Dimensiones de la imagen de entrada no válidas",
     imageSizePadAction: "Ampliar a {width}×{height}",
     imageSizeCropAction: "Recortar a {width}×{height}",
