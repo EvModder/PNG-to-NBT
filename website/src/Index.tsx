@@ -40,6 +40,7 @@ import {
   DEFAULT_FLAT_WATER_DROP,
   DEFAULT_DARK_WATER_DROP,
   DEFAULT_BUILD_AT_WORLD_MIN_Y,
+  DROP_IMAGE_ANYWHERE,
   DEFAULT_SHOW_VS_FILLERS_IN_PREVIEW,
   DEFAULT_SHOW_IDS,
   DEFAULT_SHOW_NAMES,
@@ -2843,6 +2844,21 @@ const Index = () => {
   useEffect(() => {
     window.addEventListener("paste", handlePaste);
     return () => window.removeEventListener("paste", handlePaste);
+  }, []);
+  // The preview box takes its own drops; this loads a file dropped anywhere else, which the browser would open.
+  const handleStrayFileDrag = useEffectEvent((event: DragEvent) => {
+    if (event.defaultPrevented || !event.dataTransfer?.types.includes("Files")) return;
+    event.preventDefault();
+    if (event.type === "drop" && event.dataTransfer.files[0]) handleFile(event.dataTransfer.files[0]);
+  });
+  useEffect(() => {
+    if (!DROP_IMAGE_ANYWHERE) return;
+    window.addEventListener("dragover", handleStrayFileDrag);
+    window.addEventListener("drop", handleStrayFileDrag);
+    return () => {
+      window.removeEventListener("dragover", handleStrayFileDrag);
+      window.removeEventListener("drop", handleStrayFileDrag);
+    };
   }, []);
 
   const runConvertAndDownload = async (layerSplit: boolean) => {

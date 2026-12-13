@@ -14,6 +14,7 @@
  * - SUPPRESS_LOAD_SPOT_MARKER_BLOCK_OPTIONS
  * - SuppressLoadSpotMarkerBlock
  * - MAX_WATER_DROP
+ * - DROP_IMAGE_ANYWHERE
  * - WEST_EAST_SLOPE_LIMITS
  * - TWO_LAYER_LIMITS
  *
@@ -168,6 +169,10 @@ export const DEFAULT_SUPPRESS_LOAD_SPOT_MARKER_BLOCK: SuppressLoadSpotMarkerBloc
 // Callers:
 // - src/Index.tsx
 export const DEFAULT_SWITCH_TO_SUPPRESS_CHECKER_IF_CONTAINS_VOID_SHADOWS = false;
+
+// Callers:
+// - src/Index.tsx
+export const DROP_IMAGE_ANYWHERE: boolean = true;
 
 // Callers:
 // - src/Index.tsx
