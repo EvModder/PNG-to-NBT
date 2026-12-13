@@ -776,7 +776,20 @@ export const PanelColorBlockTable = memo(function PanelColorBlockTable({
             </div>
           )}
         </div>
-        <div key={`${showIds}-${showNames}-${showOptions}-${columnOrder.join(",")}`} className="relative">
+        <div
+          key={`${showIds}-${showNames}-${showOptions}-${columnOrder.join(",")}`}
+          className="relative"
+          // A column can be dropped anywhere on the table; dropped elsewhere or canceled, it stays where it was.
+          onDragOver={event => { if (dragColRef.current) event.preventDefault(); }}
+          onDrop={event => {
+            if (!dragColRef.current) return;
+            event.preventDefault();
+            if (dragColumnIndicatorRef.current) commitColumnReorder(dragColRef.current, dragColumnIndicatorRef.current);
+            // Reordering remounts the headers, so the dragged one gets no dragend.
+            dragColRef.current = null;
+            updateDragColumnIndicator(null);
+          }}
+        >
           <div className="relative">
             {hasRequiredCol && usedIndices.length > 0 && visibleColumns.includes("required") && (
               <div className="absolute inset-0 pointer-events-none grid gap-1" style={gridColsStyle}>
@@ -846,11 +859,6 @@ export const PanelColorBlockTable = memo(function PanelColorBlockTable({
                       updateDragColumnIndicator(nextIndicator);
                     }}
                     onDragEnd={() => {
-                      const from = dragColRef.current;
-                      const indicator = dragColumnIndicatorRef.current;
-                      if (from && indicator) {
-                        commitColumnReorder(from, indicator);
-                      }
                       dragColRef.current = null;
                       updateDragColumnIndicator(null);
                     }}

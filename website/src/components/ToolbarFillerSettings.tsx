@@ -114,10 +114,9 @@ function FillerField({
           type="text"
           value={draftValue ?? value}
           onChange={e => setDraftValue(e.target.value)}
-          onBlur={() => commitValue(draftValue ?? value)}
+          onBlur={() => { if (draftValue !== null) commitValue(draftValue); }}
           onKeyDown={e => {
             if (e.key === "Enter") {
-              commitValue(draftValue ?? value);
               e.currentTarget.blur();
               return;
             }
