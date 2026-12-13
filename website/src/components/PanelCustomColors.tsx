@@ -577,6 +577,7 @@ export const PanelCustomColors = memo(function PanelCustomColors({
 
         <div className={`${hasCustomRows ? "mt-[3px]" : "mt-1"} flex flex-wrap gap-1.5 items-center`}>
           <select
+            aria-label={messages.customColors.title}
             className="bg-input border border-border rounded px-1 h-6 text-[11px] font-mono text-foreground w-48"
             value={customMode === "custom" ? "custom" : String(customMode)}
             onChange={e => setCustomMode(e.target.value === "custom" ? "custom" : Number.parseInt(e.target.value, 10))}
@@ -591,8 +592,8 @@ export const PanelCustomColors = memo(function PanelCustomColors({
           {customMode === "custom" && (
             <>
               {(["r", "g", "b"] as const).map(channel => (
-                <div key={channel} className="flex items-center gap-0.5">
-                  <label className="text-[10px] text-muted-foreground">{messages.customColors.channelLabel(channel)}</label>
+                <label key={channel} className="flex items-center gap-0.5">
+                  <span className="text-[10px] text-muted-foreground">{messages.customColors.channelLabel(channel)}</span>
                   <input
                     className="w-10 h-6 text-[11px] font-mono no-spinner px-1 bg-input border border-border rounded"
                     type="number"
@@ -602,12 +603,12 @@ export const PanelCustomColors = memo(function PanelCustomColors({
                     value={newCustom[channel]}
                     onChange={e => onCustomChannelChange(channel, e.target.value)}
                   />
-                </div>
+                </label>
               ))}
             </>
           )}
-          <div className="flex items-center gap-0.5">
-            <label className="text-[10px] text-muted-foreground">{messages.customColors.blockLabel}</label>
+          <label className="flex items-center gap-0.5">
+            <span className="text-[10px] text-muted-foreground">{messages.customColors.blockLabel}</span>
             <input
               className="w-40 h-6 text-[11px] font-mono px-1 bg-input border border-border rounded"
               placeholder={messages.customColors.blockPlaceholder}
@@ -620,7 +621,7 @@ export const PanelCustomColors = memo(function PanelCustomColors({
                 event.currentTarget.blur();
               }}
             />
-          </div>
+          </label>
           <button
             className={PRIMARY_SQUARE_ICON_BUTTON_CLASS}
             onClick={addCustomColor}

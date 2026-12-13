@@ -461,9 +461,24 @@ export const PanelColorBlockTable = memo(function PanelColorBlockTable({
     setSortDir("asc");
   }, [setSortDir, setSortKey, sortDir, sortKey]);
 
-  const sortArrow = useCallback(
-    (key: SortKey) => (sortKey === key ? (sortDir === "asc" ? " ▲" : " ▼") : ""),
-    [sortDir, sortKey],
+  // A header that sorts by its column. It stays a span, so that dragging it still moves the column in every browser.
+  const sortHeader = (column: ColumnId, key: SortKey, className: string, reserveArrow = false) => (
+    <span
+      key={column}
+      role="button"
+      tabIndex={0}
+      className={`cursor-pointer select-none ${className}`}
+      onClick={() => toggleSort(key)}
+      onKeyDown={event => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        toggleSort(key);
+      }}
+      title={messages.table.columnSortTitle(column)}
+    >
+      {messages.table.columnLabel(column)}
+      {sortKey === key ? (sortDir === "asc" ? " ▲" : " ▼") : reserveArrow && <span className="invisible"> ▲</span>}
+    </span>
   );
 
   const updateDragColumnIndicator = useCallback((next: ColumnDragIndicator | null) => {
@@ -886,39 +901,9 @@ export const PanelColorBlockTable = memo(function PanelColorBlockTable({
             >
               {visibleColumns.map(column => {
                 const headerMap: Record<ColumnId, React.ReactNode> = {
-                  clr: (
-                    <span
-                      key="clr"
-                      className="cursor-pointer select-none whitespace-nowrap"
-                      onClick={() => toggleSort("color")}
-                      title={messages.table.columnSortTitle("clr")}
-                    >
-                      {messages.table.columnLabel("clr")}
-                      {sortArrow("color")}
-                    </span>
-                  ),
-                  id: (
-                    <span
-                      key="id"
-                      className="cursor-pointer select-none whitespace-nowrap pl-0.5"
-                      onClick={() => toggleSort("id")}
-                      title={messages.table.columnSortTitle("id")}
-                    >
-                      {messages.table.columnLabel("id")}
-                      {sortArrow("id")}
-                    </span>
-                  ),
-                  name: (
-                    <span
-                      key="name"
-                      className="cursor-pointer select-none"
-                      onClick={() => toggleSort("name")}
-                      title={messages.table.columnSortTitle("name")}
-                    >
-                      {messages.table.columnLabel("name")}
-                      {sortArrow("name")}
-                    </span>
-                  ),
+                  clr: sortHeader("clr", "color", "whitespace-nowrap"),
+                  id: sortHeader("id", "id", "whitespace-nowrap pl-0.5"),
+                  name: sortHeader("name", "name", ""),
                   block: (
                     <span key="block" className="inline-flex items-center gap-1 min-w-0 w-full" title={messages.table.columnSortTitle("block")}>
                       <button
@@ -938,28 +923,8 @@ export const PanelColorBlockTable = memo(function PanelColorBlockTable({
                       </button>
                     </span>
                   ),
-                  options: (
-                    <span
-                      key="options"
-                      className="cursor-pointer select-none whitespace-nowrap pl-0.5"
-                      onClick={() => toggleSort("options")}
-                      title={messages.table.columnSortTitle("options")}
-                    >
-                      {messages.table.columnLabel("options")}
-                      {sortKey === "options" ? sortArrow("options") : <span className="invisible"> ▲</span>}
-                    </span>
-                  ),
-                  required: (
-                    <span
-                      key="required"
-                      className="block w-full cursor-pointer select-none whitespace-nowrap text-right pr-2"
-                      onClick={() => toggleSort("required")}
-                      title={messages.table.columnSortTitle("required")}
-                    >
-                      {messages.table.columnLabel("required")}
-                      {sortKey === "required" ? sortArrow("required") : <span className="invisible"> ▲</span>}
-                    </span>
-                  ),
+                  options: sortHeader("options", "options", "whitespace-nowrap pl-0.5", true),
+                  required: sortHeader("required", "required", "block w-full whitespace-nowrap text-right pr-2", true),
                 };
 
                 const dropIndicatorSide = dragColumnIndicator?.target === column ? dragColumnIndicator.side : null;

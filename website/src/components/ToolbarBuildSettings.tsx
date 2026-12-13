@@ -250,6 +250,7 @@ export function ToolbarBuildSettings({
             disabled={latePairsGapDisabled}
             onCommit={setLatePairsGap}
             title={messages.buildMode.latePairsGapTooltip}
+            aria-label={messages.buildMode.latePairsGapLabel}
             className="bg-input border border-border rounded px-1 h-6 text-foreground text-xs w-12 text-center disabled:opacity-55 disabled:cursor-not-allowed"
           />
         </>
@@ -275,6 +276,7 @@ export function ToolbarBuildSettings({
             disabled={layerGapDisabled}
             onCommit={setLayerGap}
             title={messages.buildMode.layerGapTooltip}
+            aria-label={messages.buildMode.layerGapLabel}
             className="bg-input border border-border rounded px-1 h-6 text-foreground text-xs w-12 text-center disabled:opacity-55 disabled:cursor-not-allowed"
           />
         </>
@@ -461,6 +463,7 @@ export function ToolbarBuildSettings({
             {messages.buildMode.label}
           </span>
           <select
+            aria-label={messages.buildMode.label}
             className={`base-select-picker bg-input border border-border rounded px-2 h-6 text-xs cursor-help ${
               buildMode === BuildMode.SuppressSplitRow ? "text-muted-foreground" : "text-foreground"
             }`}

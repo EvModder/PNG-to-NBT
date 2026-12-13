@@ -464,18 +464,18 @@ export function PanelImagePreview({
     <section className="bg-card border border-border rounded-md p-2">
       <div className="relative mb-0.5 h-[34px]">
         <div className={`relative -top-[4.5px] min-w-0 pt-px ${headerActionInsetClassName}`}>
-          {canCopyImageShareUrl ? (
-            <button
-              type="button"
-              className={`bg-transparent p-0 border-0 ${titleClassName} text-left hover:underline decoration-dotted underline-offset-2`}
-              onClick={() => { void copyImageShareUrl(); }}
-              title={messages.upload.copyImageUrlTitle}
-            >
-              {messages.upload.title}
-            </button>
-          ) : (
-            <h2 className={titleClassName}>{messages.upload.title}</h2>
-          )}
+          <h2 className={titleClassName}>
+            {canCopyImageShareUrl ? (
+              <button
+                type="button"
+                className="bg-transparent p-0 border-0 text-left hover:underline decoration-dotted underline-offset-2"
+                onClick={() => { void copyImageShareUrl(); }}
+                title={messages.upload.copyImageUrlTitle}
+              >
+                {messages.upload.title}
+              </button>
+            ) : messages.upload.title}
+          </h2>
         </div>
         <button
           type="button"
@@ -619,7 +619,8 @@ export function PanelImagePreview({
                   <p className="text-xs text-muted-foreground">{busyText}</p>
                 </>
               ) : (
-                <p className="text-sm text-muted-foreground">{messages.upload.placeholder}</p>
+                // Its click reaches the box around it, which opens the file picker.
+                <button type="button" className="text-sm text-muted-foreground">{messages.upload.placeholder}</button>
               )}
             </div>
           )}
@@ -783,16 +784,19 @@ export function PanelImagePreview({
                       const pct = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
                       return Math.round(pct * maxRangeIndex);
                     };
-                    const value = valFromEvent(e.nativeEvent);
-                    const grabStart =
-                      colStartRef.current === colEndRef.current
-                        ? colStartRef.current >= maxRangeIndex
-                        : Math.abs(value - colStartRef.current) <= Math.abs(value - colEndRef.current);
+                    // The nearer thumb is taken; of two at one value, the one on the side the pointer moves to.
+                    let grabStart: boolean | null = null;
                     const update = (next: number) => {
-                      if (grabStart) setColStart(Math.min(next, colEndRef.current));
-                      else setColEnd(Math.max(next, colStartRef.current));
+                      const start = colStartRef.current;
+                      const end = colEndRef.current;
+                      if (grabStart === null) {
+                        if (start === end && next === start) return;
+                        grabStart = start === end ? next < start : Math.abs(next - start) <= Math.abs(next - end);
+                      }
+                      if (grabStart) setColStart(Math.min(next, end));
+                      else setColEnd(Math.max(next, start));
                     };
-                    update(value);
+                    update(valFromEvent(e.nativeEvent));
                     const onMove = (event: PointerEvent) => update(valFromEvent(event));
                     // Fires after pointerup and pointercancel alike.
                     const onRelease = () => {
@@ -811,14 +815,27 @@ export function PanelImagePreview({
                       right: `${100 - (maxRangeIndex > 0 ? (colEnd / maxRangeIndex) * 100 : 0)}%`,
                     }}
                   />
-                  <div
-                    className="absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-primary border-2 border-primary-foreground -ml-1.5"
-                    style={{ left: `${maxRangeIndex > 0 ? (colStart / maxRangeIndex) * 100 : 0}%` }}
-                  />
-                  <div
-                    className="absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-primary border-2 border-primary-foreground -ml-1.5"
-                    style={{ left: `${maxRangeIndex > 0 ? (colEnd / maxRangeIndex) * 100 : 0}%` }}
-                  />
+                  {([[colStart, 0, colEnd, setColStart], [colEnd, colStart, maxRangeIndex, setColEnd]] as const).map(([value, min, max, setValue], index) => (
+                    <div
+                      key={index}
+                      role="slider"
+                      tabIndex={0}
+                      aria-label={messages.preview.rangeButtonLabel(isStepRangeMode, isRowRangeMode)}
+                      aria-valuemin={min}
+                      aria-valuemax={max}
+                      aria-valuenow={value}
+                      className="absolute top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-primary border-2 border-primary-foreground -ml-1.5"
+                      style={{ left: `${maxRangeIndex > 0 ? (value / maxRangeIndex) * 100 : 0}%` }}
+                      onKeyDown={event => {
+                        const next = {
+                          ArrowLeft: value - 1, ArrowDown: value - 1, ArrowRight: value + 1, ArrowUp: value + 1, Home: min, End: max,
+                        }[event.key];
+                        if (next === undefined) return;
+                        event.preventDefault();
+                        setValue(Math.max(min, Math.min(max, next)));
+                      }}
+                    />
+                  ))}
                 </div>
                 <span className="text-[10px] font-mono text-foreground w-6">{colEnd}</span>
               </div>

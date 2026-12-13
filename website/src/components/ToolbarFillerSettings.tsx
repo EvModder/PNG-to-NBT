@@ -131,6 +131,7 @@ function FillerField({
           // Committed value; the toolbar sizes the input to fit it.
           data-fit-value={value}
           title={tooltip}
+          aria-label={label}
           className="w-[var(--filler-input-width,100px)] h-6 text-xs font-mono px-1.5 bg-input border border-border rounded"
         />
         {showRequiredBadge && (

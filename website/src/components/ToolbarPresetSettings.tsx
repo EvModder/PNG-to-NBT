@@ -88,6 +88,7 @@ export function ToolbarPresetSettings({
           <div className="inline-flex items-center gap-1">
             {/* An edited preset's name is set in italics; the list itself stays upright. */}
             <select
+              aria-label={messages.presets.label}
               className={`bg-input border border-border rounded px-2 h-6 text-xs ${activeIdx === unsavedIdx ? "text-muted-foreground" : "text-foreground"} ${presetDirty ? "italic" : ""}`}
               value={activeIdx}
               onChange={e => selectPreset(Number(e.target.value))}
@@ -149,6 +150,7 @@ export function ToolbarPresetSettings({
             <div className="inline-flex items-center gap-1 shrink-0">
               <span className={ACCENT_SMALL_LABEL_TEXT_CLASS}>{messages.supportMode.label}</span>
               <select
+                aria-label={messages.supportMode.label}
                 className="bg-input border border-border rounded px-1 h-6 text-foreground text-xs cursor-help"
                 value={supportMode}
                 onChange={e => setSupportMode(e.target.value as SupportMode)}
