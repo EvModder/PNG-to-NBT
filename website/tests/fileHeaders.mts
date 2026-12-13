@@ -118,7 +118,7 @@ function checkFile(file: string): string | null {
     let next = end;
     while (next < sourceLines.length && sourceLines[next].startsWith("//")) ++next;
     const names: string[] = [];
-    for (let row = next; row < sourceLines.length && sourceLines[row].trim() && !sourceLines[row].startsWith("//"); ++row) names.push(...exportsOf(sourceLines[row]));
+    for (let row = next; row < sourceLines.length && sourceLines[row].trim() && !sourceLines[row].startsWith("// Callers:"); ++row) names.push(...exportsOf(sourceLines[row]));
     if (!names.length) {
       report(file, `line ${index + 1}: Callers comment is not above an export`);
       continue;

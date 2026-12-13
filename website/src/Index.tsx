@@ -31,6 +31,10 @@ import {
   DEFAULT_KEEP_SUPPRESS_EXTRAS,
   MAX_STEP_COLOR_BLOCK_LIFT,
   SUPPRESS_STEP_LIMITS,
+  DEFAULT_WEST_EAST_SLOPE_ENABLED,
+  DEFAULT_WEST_EAST_SLOPE_RUN,
+  DEFAULT_WEST_EAST_SLOPE_RISE,
+  WEST_EAST_SLOPE_LIMITS,
   MIXED_STEP_REACHABLE_TOP,
   DEFAULT_LIGHT_WATER_DROP,
   DEFAULT_FLAT_WATER_DROP,
@@ -266,13 +270,9 @@ function usePersistedState<T>(key: string, fallback: T, check?: (stored: T) => T
   return [value, setValue];
 }
 
-// Maximum distance between drops for a water-flush platform.
-const DEFAULT_WEST_EAST_SLOPE_RUN = 7;
-const DEFAULT_WEST_EAST_SLOPE_RISE = 0;
-
 function clampWestEastSlopeRun(value: number): number {
   const nextValue = Number.isFinite(value) ? Math.trunc(value) : DEFAULT_WEST_EAST_SLOPE_RUN;
-  return Math.max(1, Math.min(MAP_SIZE - 1, nextValue));
+  return Math.max(WEST_EAST_SLOPE_LIMITS.minRun, Math.min(WEST_EAST_SLOPE_LIMITS.maxRun, nextValue));
 }
 
 function clampWestEastSlopeRise(value: number): number {
@@ -794,7 +794,7 @@ const Index = () => {
   const [colRangeEnabled, setColRangeEnabled] = useState(false);
   const [colStart, setColStart] = useState(0);
   const [colEnd, setColEnd] = useState(127);
-  const [westEastSlopeEnabled, setWestEastSlopeEnabled] = useState(false);
+  const [westEastSlopeEnabled, setWestEastSlopeEnabled] = useState(DEFAULT_WEST_EAST_SLOPE_ENABLED);
   const [westEastSlopeRun, setWestEastSlopeRunState] = useState(DEFAULT_WEST_EAST_SLOPE_RUN);
   const [westEastSlopeRise, setWestEastSlopeRiseState] = useState(DEFAULT_WEST_EAST_SLOPE_RISE);
   const setWestEastSlopeRun = useCallback((value: number) => setWestEastSlopeRunState(clampWestEastSlopeRun(value)), []);

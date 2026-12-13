@@ -23,7 +23,7 @@
  */
 import {
   DEFAULT_CRUBTECH_DARK_WATER_DROP, DEFAULT_CRUBTECH_FLAT_WATER_DROP, DEFAULT_CRUBTECH_LIGHT_WATER_DROP,
-  DEFAULT_CRUBTECH_LAYER_GAP, DEFAULT_CRUBTECH_LATE_PAIRS_GAP, DEFAULT_SUPPRESS_2LAYER_LATE_PAIRS_GAP,
+  DEFAULT_CRUBTECH_LAYER_GAP, DEFAULT_CRUBTECH_LATE_PAIRS_GAP, DEFAULT_SUPPRESS_2LAYER_LATE_PAIRS_GAP, TWO_LAYER_LIMITS,
 } from "@/data/defaultSettings";
 import { BASE_COLORS, WATER_BASE_INDEX } from "@/data/mapColors";
 import { Shade } from "@/types/color";
@@ -61,7 +61,7 @@ export function getTwoLayerSpacing(
   const minLayerGap = Math.max(minimumLayerGap, support === SupportMode.Fragile || support === SupportMode.All ? 3 : 2);
   layerGap = crubTech ? DEFAULT_CRUBTECH_LAYER_GAP : Math.max(minLayerGap, layerGap);
   const upperY = Math.max(1, layerGap);
-  const maxLatePairsGap = Math.max(1, 64 - upperY);
+  const maxLatePairsGap = Math.max(1, TWO_LAYER_LIMITS.maxLatePairY - upperY);
   const requestedGap = Number.isFinite(latePairsGap) ? Math.trunc(latePairsGap) : DEFAULT_SUPPRESS_2LAYER_LATE_PAIRS_GAP;
   latePairsGap = crubTech ? DEFAULT_CRUBTECH_LATE_PAIRS_GAP : Math.max(1, Math.min(maxLatePairsGap, requestedGap));
   return { minLayerGap, layerGap, maxLatePairsGap, latePairsGap, latePairY: upperY + latePairsGap };

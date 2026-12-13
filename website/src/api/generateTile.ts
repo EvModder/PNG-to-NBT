@@ -131,8 +131,8 @@ function resolveOptions(raw: GenerationOptions = {}) {
   const direction = enumValue(options.direction, Object.values(SuppressStepDirection), "direction");
   const support = enumValue(options.support, Object.values(SupportMode), "support mode");
   enumValue(options.loadSpotBlock, defaults.SUPPRESS_LOAD_SPOT_MARKER_BLOCK_OPTIONS, "load-spot block");
-  integer(options.layerGap, 2, 63, "layerGap");
-  integer(options.latePairsGap, 1, 63, "latePairsGap");
+  integer(options.layerGap, 2, defaults.TWO_LAYER_LIMITS.maxLatePairY - 1, "layerGap");
+  integer(options.latePairsGap, 1, defaults.TWO_LAYER_LIMITS.maxLatePairY - 1, "latePairsGap");
   integer(options.maxBlockLift, 0, defaults.SUPPRESS_STEP_LIMITS.maxLift, "maxBlockLift");
   integer(options.minStepOffset, defaults.SUPPRESS_STEP_LIMITS.minOffset, defaults.SUPPRESS_STEP_LIMITS.maxOffset, "minStepOffset");
   requireInput(Array.isArray(options.waterDrops) && options.waterDrops.length === 3, "waterDrops must contain dark, flat and light drops");
@@ -140,8 +140,9 @@ function resolveOptions(raw: GenerationOptions = {}) {
   if (options.westEastSlope !== undefined) {
     record(options.westEastSlope, "westEastSlope");
     requireInput(Object.keys(options.westEastSlope).every(key => key === "run" || key === "rise"), "Unknown westEastSlope option");
-    integer(options.westEastSlope.run, 1, MAP_SIZE - 1, "westEastSlope.run");
-    integer(options.westEastSlope.rise, -128, 128, "westEastSlope.rise");
+    const { minRun, maxRun, maxRise } = defaults.WEST_EAST_SLOPE_LIMITS;
+    integer(options.westEastSlope.run, minRun, maxRun, "westEastSlope.run");
+    integer(options.westEastSlope.rise, -maxRise, maxRise, "westEastSlope.rise");
     requireInput(!isSuppressBuildMode(mode), "westEastSlope requires a non-suppression mode");
   }
   for (const key of ["supportBlock", "growthCoverBlock", "shadeBlock", "crubTechBreakableBlock", "crubTechPushableBlock", "lateFillerBlock", "dominantVoidBlock", "recessiveVoidBlock"] as const) {
@@ -245,7 +246,7 @@ export async function generateTile(request: GenerateTileRequest): Promise<Genera
   options.skipEmptySteps &&= !options.keepExtras;
   options.assumeSupportFloor = shouldAssumeSupportFloor(options.assumeSupportFloor, mode, options.support, options.supportBlock);
   options.waterDrops = normalizeUsedWaterDrops(options.waterDrops, shades);
-  requireInput(options.waterDrops.every(drop => drop <= defaults.MAX_WATER_DROP), "Used water shades need distinct drops within 0-64");
+  requireInput(options.waterDrops.every(drop => drop <= defaults.MAX_WATER_DROP), `Used water shades need distinct drops within 0-${defaults.MAX_WATER_DROP}`);
   const waterBlock = normalizeBlockId(selectedBlocks[WATER_BASE_INDEX]);
   const directWater = waterBlock === "water", iceWater = waterBlock === "ice";
   const waterSetting = resolveTileWaterSetting(derived, mode, options.belowPlatformWater, options.crubTech, directWater, options.waterDrops);

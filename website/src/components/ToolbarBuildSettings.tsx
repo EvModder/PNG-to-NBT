@@ -9,7 +9,7 @@
 import { Fragment, type ReactNode } from "react";
 import { Droplets, ArrowDownToLine, Printer, Pickaxe, Recycle } from "lucide-react";
 import { NumberField } from "@/components/NumberField";
-import { MAX_WATER_DROP } from "@/data/defaultSettings";
+import { MAX_WATER_DROP, TWO_LAYER_LIMITS } from "@/data/defaultSettings";
 import { Shade } from "@/data/mapColors";
 import { messages } from "@/lib/messages";
 import { BuildMode, SuppressStepDirection } from "@/types/conversion";
@@ -272,7 +272,7 @@ export function ToolbarBuildSettings({
           </span>
           <NumberField
             min={minLayerGap}
-            max={20}
+            max={TWO_LAYER_LIMITS.maxLayerGap}
             value={layerGap}
             disabled={layerGapDisabled}
             onCommit={setLayerGap}

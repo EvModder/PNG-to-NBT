@@ -9,7 +9,7 @@ import { Fragment, lazy, Suspense, useLayoutEffect, useRef, useState, type Mouse
 import type { ColorGrid } from "@/types/color";
 import { SupportMode } from "@/types/ui";
 import { Trash2 } from "lucide-react";
-import type { InvalidDimensionsStrategy, InvalidColorsPalette } from "@/data/defaultSettings";
+import { WEST_EAST_SLOPE_LIMITS, type InvalidDimensionsStrategy, type InvalidColorsPalette } from "@/data/defaultSettings";
 import { ImageColorNotice, isColorCorrectionNotice } from "@/components/ImageColorNotice";
 import { NumberField } from "@/components/NumberField";
 import { PreviewCanvas } from "@/components/PreviewCanvas";
@@ -827,8 +827,8 @@ export function PanelImagePreview({
                 <label className="inline-flex items-center gap-1" title={messages.preview.westEastSlopeRunTitle}>
                   <span className="font-mono font-semibold text-foreground text-xs w-8 text-center shrink-0">W→E</span>
                   <NumberField
-                    min={1}
-                    max={127}
+                    min={WEST_EAST_SLOPE_LIMITS.minRun}
+                    max={WEST_EAST_SLOPE_LIMITS.maxRun}
                     value={westEastSlopeRun}
                     onCommit={setWestEastSlopeRun}
                     aria-label={messages.preview.westEastSlopeRunTitle}
