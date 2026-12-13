@@ -606,7 +606,6 @@ export function applyStaircaseVariantGroupPostProcess<T extends PositionedEntry>
   interface GroupSegment {
     id: number;
     x: number;
-    primaryZ: number[];
     rows: RowRecord[];
     liftRows: RowRecord[];
     minY: number;
@@ -720,7 +719,6 @@ export function applyStaircaseVariantGroupPostProcess<T extends PositionedEntry>
       const segment: GroupSegment = {
         id: segments.length,
         x,
-        primaryZ: primaryZList,
         rows: segmentRows,
         liftRows,
         minY: segMin,
@@ -874,7 +872,7 @@ export function applyStaircaseVariantGroupPostProcess<T extends PositionedEntry>
       for (const segmentId of groupIds) {
         const segment = segments[segmentId];
         affectedColumns.add(segment.x);
-        for (const z of segment.primaryZ) movingPrimaryRows.add(rowKey(segment.x, z));
+        for (const row of segment.liftRows) movingPrimaryRows.add(rowKey(row.x, row.z));
       }
 
       let chosenDelta = 0;
