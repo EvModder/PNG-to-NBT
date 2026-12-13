@@ -281,7 +281,7 @@ export const esCatalog = {
     } as PluralForms,
   },
   upload: {
-    title: "Vista previa del MapArt",
+    title: "Vista previa",
     placeholder: "Haz clic, suelta o pega una imagen",
     showVsFillersToggle: "Mostrar VS-Rellenos:",
     showVsFillersTooltip: "Superpone los puntos no transparentes de VS-Relleno sobre la vista previa de la imagen.",

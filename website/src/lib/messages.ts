@@ -28,6 +28,7 @@
  * - src/components/ToolbarFillerSettings.tsx
  * - src/components/ToolbarPresetSettings.tsx
  * - src/lib/colorGridParsing.ts
+ * - src/utils/colorTableLayout.ts
  */
 import { STORAGE_KEYS } from "@/data/storageKeys";
 import { normalizeBlockId } from "./blockId";
@@ -171,7 +172,7 @@ function formatDimensionChangeAxis(
   if (countA > 0 && countB > 0) {
     return formatTemplate(pairedSidesTemplate, {
       count: countA === countB ? countA : `{${countA}|${countB}}`,
-      sides: countA === countB ? pairedSides : `{${sideA}|${sideB}}`,
+      sides: countA === countB ? pairedSides : pairedSides.replace(/(\S+)\/(\S+)/, "{$1|$2}"),
     });
   }
   return formatTemplate(singleSideTemplate, {
@@ -223,6 +224,7 @@ function formatDimensionChangeLines(
 // - src/components/ToolbarFillerSettings.tsx
 // - src/components/ToolbarPresetSettings.tsx
 // - src/lib/colorGridParsing.ts
+// - src/utils/colorTableLayout.ts
 export const messages = {
   locale: catalog.locale,
   common: { ...catalog.common, clearSelectionSymbol: "∅", missingTextureSymbol: "?" },

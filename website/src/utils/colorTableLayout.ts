@@ -14,6 +14,7 @@
  */
 import { DEFAULT_BLOCK_COLUMN_EXPANDED } from "@/data/defaultSettings";
 import { BASE_COLORS } from "@/data/mapColors";
+import { messages } from "@/lib/messages";
 
 // Initial select padding+border estimate used before the real select control has been measured.
 // Callers:
@@ -62,7 +63,7 @@ const LONGEST_DEFAULT_ASSIGNED_BASE_BLOCK_NAME = getLongestDefaultAssignedBaseBl
 // - `id`: max current base-color id text (`"61"`) plus sort-arrow/header breathing -> `24px`
 // - `name`: longest current base color name (`"TERRACOTTA_LIGHT_GREEN"`) at ~`6.15px` per
 //   monospace character in the current table font -> `135px`
-// - `options`: header label (`"Options"`) plus sort-arrow/header breathing -> `48px`
+// - `options`: translated header label plus sort-arrow/header breathing -> `48px` in English
 //
 // This keeps the widths static/cached while making their provenance explicit in code.
 // Callers:
@@ -75,7 +76,7 @@ export const COLOR_TABLE_FIXED_COLUMN_WIDTHS_PX = Object.freeze({
     estimateHeaderColumnWidthPx("ID", 6),
   ),
   name: estimateApproxTableMonoTextWidthPx(LONGEST_BASE_COLOR_NAME),
-  options: estimateHeaderColumnWidthPx("Options", 5),
+  options: estimateHeaderColumnWidthPx(messages.table.columnLabel("options"), 5),
 });
 
 // Required is the only column that still grows dynamically with row values.
@@ -84,7 +85,7 @@ export const COLOR_TABLE_FIXED_COLUMN_WIDTHS_PX = Object.freeze({
 //   "Required" -> 8 chars * 5px + 8px sort slot + 22px padding/breathing = 70px
 // Callers:
 // - src/components/PanelColorBlockTable.tsx
-export const MIN_REQUIRED_COLUMN_WIDTH_PX = estimateHeaderColumnWidthPx("Required", 22);
+export const MIN_REQUIRED_COLUMN_WIDTH_PX = estimateHeaderColumnWidthPx(messages.table.columnLabel("required"), 22);
 
 // Callers:
 // - src/Index.tsx
