@@ -6,6 +6,7 @@
  *
  * Callers:
  * - src/components/PanelImagePreview.tsx
+ * - src/components/SecretsSettingsDialog.tsx
  * - src/components/ToolbarBuildSettings.tsx
  */
 import { useEffect, useEffectEvent, useRef, useState, type InputHTMLAttributes } from "react";
@@ -19,6 +20,7 @@ type NumberFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "va
 
 // Callers:
 // - src/components/PanelImagePreview.tsx
+// - src/components/SecretsSettingsDialog.tsx
 // - src/components/ToolbarBuildSettings.tsx
 export function NumberField({ value, onCommit, min, max, ...inputProps }: NumberFieldProps) {
   // Null unless editing, so the field always falls back to the committed value.

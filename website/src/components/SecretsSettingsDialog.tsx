@@ -19,6 +19,7 @@ import {
   type InvalidColorsPalette,
 } from "@/data/defaultSettings";
 import { MINECRAFT_VERSIONS, type MinecraftVersion } from "@/data/minecraftVersions";
+import { NumberField } from "@/components/NumberField";
 import { messages } from "@/lib/messages";
 import { MUTED_SQUARE_ICON_BUTTON_CLASS, PANEL_TITLE_TEXT_CLASS } from "@/data/uiClasses";
 
@@ -363,16 +364,11 @@ export function SecretsSettingsDialog({
               title={messages.dialogs.options.minSuppressStepOffsetTooltip}
             >
               <span>{messages.dialogs.options.minSuppressStepOffset}</span>
-              <input
-                type="number"
+              <NumberField
                 min={SUPPRESS_STEP_LIMITS.minOffset}
                 max={SUPPRESS_STEP_LIMITS.maxOffset}
-                step={1}
                 value={minSuppressStepOffset}
-                onChange={event => {
-                  const value = Number(event.target.value);
-                  if (Number.isSafeInteger(value)) setMinSuppressStepOffset(Math.min(SUPPRESS_STEP_LIMITS.maxOffset, Math.max(SUPPRESS_STEP_LIMITS.minOffset, value)));
-                }}
+                onCommit={setMinSuppressStepOffset}
                 className="h-5 w-16 rounded border border-border bg-input pl-1.5 pr-0 text-xs text-foreground"
               />
             </label>
@@ -399,16 +395,11 @@ export function SecretsSettingsDialog({
                 <span className="sr-only">{messages.buildMode.mixStepsLabel}</span>
                 {liftLabelAfter}
               </span>
-              <input
-                type="number"
+              <NumberField
                 min={0}
                 max={SUPPRESS_STEP_LIMITS.maxLift}
-                step={1}
                 value={maxStepColorBlockLift}
-                onChange={event => {
-                  const value = Number(event.target.value);
-                  if (Number.isSafeInteger(value)) setMaxStepColorBlockLift(Math.min(SUPPRESS_STEP_LIMITS.maxLift, Math.max(0, value)));
-                }}
+                onCommit={setMaxStepColorBlockLift}
                 className="h-5 w-16 rounded border border-border bg-input pl-1.5 pr-0 text-xs text-foreground"
               />
             </label>
