@@ -52,7 +52,6 @@ type SecretsSettingsDialogProps = {
   setMinSuppressStepOffset: Dispatch<SetStateAction<number>>;
   uniformSuppressStepSpacing: boolean;
   setUniformSuppressStepSpacing: Dispatch<SetStateAction<boolean>>;
-  suppressStepSpacingDisabled: boolean;
   showAlignmentReminder: boolean;
   setShowAlignmentReminder: Dispatch<SetStateAction<boolean>>;
   showNooblineWarnings: boolean;
@@ -193,7 +192,6 @@ export function SecretsSettingsDialog({
   setMinSuppressStepOffset,
   uniformSuppressStepSpacing,
   setUniformSuppressStepSpacing,
-  suppressStepSpacingDisabled,
   showAlignmentReminder,
   setShowAlignmentReminder,
   showNooblineWarnings,
@@ -359,10 +357,9 @@ export function SecretsSettingsDialog({
               onChange={setUniformSuppressStepSpacing}
               label={messages.dialogs.options.uniformSuppressStepSpacing}
               title={messages.dialogs.options.uniformSuppressStepSpacingTooltip}
-              disabled={suppressStepSpacingDisabled}
             />
             <label
-              className={`flex items-center justify-end gap-1 ${suppressStepSpacingDisabled ? "cursor-not-allowed opacity-60" : ""}`}
+              className="flex items-center justify-end gap-1"
               title={messages.dialogs.options.minSuppressStepOffsetTooltip}
             >
               <span>{messages.dialogs.options.minSuppressStepOffset}</span>
@@ -372,7 +369,6 @@ export function SecretsSettingsDialog({
                 max={SUPPRESS_STEP_LIMITS.maxOffset}
                 step={1}
                 value={minSuppressStepOffset}
-                disabled={suppressStepSpacingDisabled}
                 onChange={event => {
                   const value = Number(event.target.value);
                   if (Number.isSafeInteger(value)) setMinSuppressStepOffset(Math.min(SUPPRESS_STEP_LIMITS.maxOffset, Math.max(SUPPRESS_STEP_LIMITS.minOffset, value)));

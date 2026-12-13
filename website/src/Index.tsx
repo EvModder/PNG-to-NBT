@@ -4224,7 +4224,6 @@ const Index = () => {
         setMinSuppressStepOffset={setMinSuppressStepOffset}
         uniformSuppressStepSpacing={uniformSuppressStepSpacing}
         setUniformSuppressStepSpacing={setUniformSuppressStepSpacing}
-        suppressStepSpacingDisabled={!isSuppressStepsBuildMode(buildMode)}
         showAlignmentReminder={showAlignmentReminder}
         setShowAlignmentReminder={setShowAlignmentReminder}
         showNooblineWarnings={showNooblineWarnings}
