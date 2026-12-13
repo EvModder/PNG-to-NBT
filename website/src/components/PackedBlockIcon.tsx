@@ -3,6 +3,7 @@
  * - PackedBlockIcon()
  *
  * Callers:
+ * - src/components/ColorSwatch.tsx
  * - src/components/PanelColorBlockTable.tsx
  * - src/components/PanelCustomColors.tsx
  * - src/components/PresetFallbackDialog.tsx
@@ -20,6 +21,7 @@ type PackedBlockIconProps = {
 };
 
 // Callers:
+// - src/components/ColorSwatch.tsx
 // - src/components/PanelColorBlockTable.tsx
 // - src/components/PanelCustomColors.tsx
 // - src/components/PresetFallbackDialog.tsx

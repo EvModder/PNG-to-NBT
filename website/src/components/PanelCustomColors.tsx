@@ -5,7 +5,7 @@
  * Callers:
  * - src/Index.tsx
  */
-import { memo, cloneElement,
+import { memo,
   useCallback,
   useMemo,
   useState,
@@ -21,20 +21,13 @@ import type { ColorRef, ColorRgb } from "@/types/color";
 import type { BlockDisplayMode, ColumnId, SortDir, SortKey } from "@/types/ui";
 import { findMatchingBaseColorIndex, getSelectedCustomColorBlock } from "@/utils/customColors";
 import { getHue, getShadedRgb } from "@/utils/color";
-import {
-  SWATCH_TOOLTIP_OFFSET_PX,
-  formatSwatchHex,
-  getMultiShadeSwatchStyle,
-  getOrderedSwatchShades,
-  getShadeAtPointer,
-  getSwatchRequiredAccentText,
-} from "@/utils/colorSwatch";
 import { COLOR_TABLE_FIXED_COLUMN_WIDTHS_PX } from "@/utils/colorTableLayout";
 import {
   DESTRUCTIVE_SWATCH_SIZED_ICON_BUTTON_CLASS,
   PRIMARY_SQUARE_ICON_BUTTON_CLASS,
   PANEL_TITLE_TEXT_CLASS,
 } from "@/data/uiClasses";
+import { ColorSwatch } from "@/components/ColorSwatch";
 import { PackedBlockIcon } from "@/components/PackedBlockIcon";
 
 type NewCustomColorDraft = {
@@ -78,13 +71,6 @@ type PanelCustomColorsProps = {
   showIds: boolean;
   showNames: boolean;
   showOptions: boolean;
-};
-
-type SwatchTooltip = {
-  text: string;
-  accentText?: string;
-  x: number;
-  y: number;
 };
 
 type CustomColorRow = {
@@ -193,7 +179,6 @@ export const PanelCustomColors = memo(function PanelCustomColors({
   showOptions,
 }: PanelCustomColorsProps) {
   const [showUnusedCustomColors, setShowUnusedCustomColors] = useState(false);
-  const [swatchTooltip, setSwatchTooltip] = useState<SwatchTooltip | null>(null);
   const getRowColorKey = useCallback((row: CustomColorRow) => getColorRefKey(getRowColorRef(row)), []);
   const getRowSortRequiredCount = useCallback(
     (row: CustomColorRow) => getColorRefCount(sortColorCounts, getRowColorRef(row)),
@@ -263,88 +248,12 @@ export const PanelCustomColors = memo(function PanelCustomColors({
     };
   }, [customColors, getRowSortRequiredCount, imageValid, isRowUsed, sortDir, sortKey]);
 
-  const getShadeCount = useCallback(
-    (row: CustomColorRow, shade: Shade) =>
-      shadeCountsByColorKey.get(getRowColorKey(row))?.get(shade) ?? 0,
-    [shadeCountsByColorKey, getRowColorKey],
-  );
-
-  const setTooltipFromShade = useCallback(
-    (event: React.MouseEvent<HTMLButtonElement>, hex: string, shade: Shade, accentText?: string) => {
-      setSwatchTooltip({
-        text: messages.swatches.shadeTooltip(hex, shade),
-        accentText,
-        x: event.clientX + SWATCH_TOOLTIP_OFFSET_PX,
-        y: event.clientY + SWATCH_TOOLTIP_OFFSET_PX,
-      });
-    },
-    [],
-  );
-
-  const renderSwatch = useCallback((
-    row: CustomColorRow,
-    swatchShades: readonly Shade[],
-    rgbForShade: (shade: Shade) => [number, number, number],
-    title: string | undefined,
-  ) => {
-    const swatchColors = swatchShades.map(shade => rgbForShade(shade));
-    const copySwatchColor = (event: React.MouseEvent<HTMLButtonElement>) => {
-      event.preventDefault();
-      const shade = getShadeAtPointer(event.clientY, event.currentTarget.getBoundingClientRect(), swatchShades);
-      const [r, g, b] = rgbForShade(shade);
-      onCopyColorToClipboard(r, g, b, { x: event.clientX, y: event.clientY });
-    };
-    return (
-      <button
-        type="button"
-        className="w-5 h-5 rounded border border-border cursor-pointer hover:ring-1 hover:ring-primary/50 transition-shadow"
-        style={getMultiShadeSwatchStyle(swatchColors)}
-        onMouseEnter={event => {
-          const shade = getShadeAtPointer(event.clientY, event.currentTarget.getBoundingClientRect(), swatchShades);
-          const [r, g, b] = rgbForShade(shade);
-          const shadeCount = getShadeCount(row, shade);
-          setTooltipFromShade(
-            event,
-            formatSwatchHex(r, g, b),
-            shade,
-            getSwatchRequiredAccentText(imageValid, hasRequiredCol, shadeCount, formatRequiredCount),
-          );
-        }}
-        onMouseMove={event => {
-          const shade = getShadeAtPointer(event.clientY, event.currentTarget.getBoundingClientRect(), swatchShades);
-          const [r, g, b] = rgbForShade(shade);
-          const shadeCount = getShadeCount(row, shade);
-          setTooltipFromShade(
-            event,
-            formatSwatchHex(r, g, b),
-            shade,
-            getSwatchRequiredAccentText(imageValid, hasRequiredCol, shadeCount, formatRequiredCount),
-          );
-        }}
-        onMouseLeave={() => setSwatchTooltip(null)}
-        onClick={copySwatchColor}
-        onContextMenu={copySwatchColor}
-        title={title}
-      />
-    );
-  }, [formatRequiredCount, getShadeCount, hasRequiredCol, imageValid, onCopyColorToClipboard, setTooltipFromShade]);
-
   const renderRow = useCallback((row: CustomColorRow, showRequired: boolean) => {
     const baseIndex = row.baseIndex;
     const isBaseRow = baseIndex !== null;
     const selectedBlock = isBaseRow
       ? (selectedBlocks[baseIndex] ?? "")
       : getSelectedCustomColorBlock(selectedBlocksCustom, row.customIndex, customColors);
-    const swatchShades = getOrderedSwatchShades(imageValid, usedShadesByColorKey.get(getRowColorKey(row)));
-
-    const swatch = baseIndex === null
-      ? renderSwatch(
-          row,
-          swatchShades,
-          shade => getShadedRgb(row.color, shade as Shade.Dark | Shade.Flat | Shade.Light),
-          selectedBlock || undefined,
-        )
-      : renderSwatch(row, swatchShades, shade => getShadedRgb({ id: baseIndex, shade }), selectedBlock || undefined);
 
     const requiredCount = getRowDisplayRequiredCount(row);
     const requiredText =
@@ -360,7 +269,19 @@ export const PanelCustomColors = memo(function PanelCustomColors({
     const textureCollapsed = blockDisplayMode === "textures" && !blockColumnExpanded;
 
     const cells: Record<CustomColumnId, ReactNode> = {
-      clr: cloneElement(swatch, { key: "clr" }),
+      clr: (
+        <ColorSwatch
+          key="clr"
+          usedShades={imageValid ? usedShadesByColorKey.get(getRowColorKey(row)) : undefined}
+          rgbForShade={shade => baseIndex === null
+            ? getShadedRgb(row.color, shade as Shade.Dark | Shade.Flat | Shade.Light)
+            : getShadedRgb({ id: baseIndex, shade })}
+          shadeCounts={imageValid && hasRequiredCol ? shadeCountsByColorKey.get(getRowColorKey(row)) : undefined}
+          formatRequiredCount={formatRequiredCount}
+          onCopy={onCopyColorToClipboard}
+          title={selectedBlock || undefined}
+        />
+      ),
       id: (
         <span key="id" className="text-[10px] font-mono text-muted-foreground text-center tabular-nums -ml-[0.3em]">
           {row.baseIndex === null ? "" : String(row.baseIndex).padStart(2, "\u2007")}
@@ -510,7 +431,9 @@ export const PanelCustomColors = memo(function PanelCustomColors({
     onUpdateBlock,
     onRemoveCustomBlock,
     onSelectCustomBlock,
-    renderSwatch,
+    hasRequiredCol,
+    onCopyColorToClipboard,
+    shadeCountsByColorKey,
     rowGridTemplate,
     selectedBlocks,
     visibleColumns,
@@ -632,15 +555,6 @@ export const PanelCustomColors = memo(function PanelCustomColors({
           </button>
         </div>
       </section>
-      {swatchTooltip && (
-        <div
-          className="fixed z-50 pointer-events-none px-1.5 py-1 rounded border border-border bg-popover text-popover-foreground text-[10px] font-mono whitespace-nowrap"
-          style={{ left: swatchTooltip.x, top: swatchTooltip.y }}
-        >
-          <span>{swatchTooltip.text}</span>
-          {swatchTooltip.accentText && <span className="text-primary">{swatchTooltip.accentText}</span>}
-        </div>
-      )}
     </>
   );
 });

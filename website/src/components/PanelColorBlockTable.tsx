@@ -21,18 +21,11 @@ import { MINECRAFT_VERSIONS, type MinecraftVersion } from "@/data/minecraftVersi
 import { getMinecraftCatalog, getVersionedBlockName, isBlockAvailable } from "@/lib/minecraftVersion";
 import { getBlockIconAsset } from "@/lib/blockIconAtlas";
 import { getColorRefCount, getColorRefKey, type ColorRefKey } from "@/lib/colorRefs";
+import { ColorSwatch, TransparentSwatch } from "@/components/ColorSwatch";
 import { normalizeBlockId } from "@/lib/blockId";
 import { messages } from "@/lib/messages";
 import type { SortDir, SortKey, BlockDisplayMode, ColumnId } from "@/types/ui";
 import { getHue, getShadedRgb } from "@/utils/color";
-import {
-  SWATCH_TOOLTIP_OFFSET_PX,
-  formatSwatchHex,
-  getMultiShadeSwatchStyle,
-  getOrderedSwatchShades,
-  getShadeAtPointer,
-  getSwatchRequiredAccentText,
-} from "@/utils/colorSwatch";
 import { formatStacks } from "@/utils/minecraft";
 import { measureNoWrapSectionWidth } from "@/utils/toolbarLayout";
 import {
@@ -60,7 +53,6 @@ const COLOR_TABLE_SECTION_HORIZONTAL_INSETS_PX = 8 * 2 + 1 * 2;
 
 type ColumnDropSide = "before" | "after";
 type ColumnDragIndicator = { target: ColumnId; side: ColumnDropSide };
-type SwatchTooltip = { text: string; accentText?: string; x: number; y: number };
 
 const BELOW_PLATFORM_WATER_BLOCK_OPTIONS = [
   "glass_pane[east=true,north=true,south=true,west=true,waterlogged=true]",
@@ -210,9 +202,6 @@ export const PanelColorBlockTable = memo(function PanelColorBlockTable({
   const dataVersion = MINECRAFT_VERSIONS[minecraftVersion].dataVersion;
   const catalog = getMinecraftCatalog(dataVersion);
   const [dragColumnIndicator, setDragColumnIndicator] = useState<ColumnDragIndicator | null>(null);
-  const [swatchTooltip, setSwatchTooltip] = useState<SwatchTooltip | null>(null);
-  const swatchTooltipRafRef = useRef<number | null>(null);
-  const swatchTooltipPendingRef = useRef<SwatchTooltip | null>(null);
   const blockMeasureSelectRef = useRef<HTMLSelectElement | null>(null);
   const blockHeaderCollapseBtnRef = useRef<HTMLButtonElement | null>(null);
   const colorTableHeaderRef = useRef<HTMLDivElement>(null);
@@ -496,80 +485,12 @@ export const PanelColorBlockTable = memo(function PanelColorBlockTable({
     );
   }, [setColumnOrder]);
 
-  const getColorSwatchShades = useCallback((idx: number): Shade[] => {
-    return [...getOrderedSwatchShades(imageValid, usedShadesByColorKey.get(getBaseColorKey(idx)))] as Shade[];
-  }, [imageValid, usedShadesByColorKey, getBaseColorKey]);
-
-  const getColorSwatchStyle = useCallback((idx: number): CSSProperties => {
-    const shades = getColorSwatchShades(idx);
-    return getMultiShadeSwatchStyle(shades.map(shade => getShadedRgb({ id: idx, shade })));
-  }, [getColorSwatchShades]);
-
-  const queueSwatchTooltip = useCallback((next: SwatchTooltip | null) => {
-    swatchTooltipPendingRef.current = next;
-    if (swatchTooltipRafRef.current !== null) return;
-    swatchTooltipRafRef.current = requestAnimationFrame(() => {
-      swatchTooltipRafRef.current = null;
-      const pending = swatchTooltipPendingRef.current;
-      setSwatchTooltip(prev => {
-        if (!pending && !prev) return prev;
-        if (!pending || !prev) return pending;
-        if (
-          pending.text === prev.text &&
-          pending.accentText === prev.accentText &&
-          Math.abs(pending.x - prev.x) < 0.5 &&
-          Math.abs(pending.y - prev.y) < 0.5
-        ) {
-          return prev;
-        }
-        return pending;
-      });
-    });
-  }, []);
-
-  const getShadeTooltip = useCallback((idx: number, shade: Shade): { text: string; accentText?: string } => {
-    const [r, g, b] = getShadedRgb({ id: idx, shade });
-    const hex = formatSwatchHex(r, g, b);
-    const shadeCount = shadeCountsByColorKey.get(getBaseColorKey(idx))?.get(shade) ?? 0;
-    return {
-      text: messages.swatches.shadeTooltip(hex, shade),
-      accentText: getSwatchRequiredAccentText(imageValid, hasRequiredCol, shadeCount, formatRequiredCount),
-    };
-  }, [shadeCountsByColorKey, getBaseColorKey, imageValid, hasRequiredCol, formatRequiredCount]);
-
-  const handleSwatchTooltip = useCallback((event: React.MouseEvent<HTMLDivElement>, idx: number, swatchShades: Shade[]) => {
-    const shade = getShadeAtPointer(event.clientY, event.currentTarget.getBoundingClientRect(), swatchShades);
-    const tooltip = getShadeTooltip(idx, shade);
-    queueSwatchTooltip({
-      text: tooltip.text,
-      accentText: tooltip.accentText,
-      x: event.clientX + SWATCH_TOOLTIP_OFFSET_PX,
-      y: event.clientY + SWATCH_TOOLTIP_OFFSET_PX,
-    });
-  }, [getShadeTooltip, queueSwatchTooltip]);
-
-  useLayoutEffect(() => {
-    return () => {
-      if (swatchTooltipRafRef.current !== null) {
-        cancelAnimationFrame(swatchTooltipRafRef.current);
-        swatchTooltipRafRef.current = null;
-      }
-    };
-  }, []);
-
   const renderColorRow = useCallback((idx: number) => {
     const color = BASE_COLORS[idx];
-    const swatchShades = getColorSwatchShades(idx);
     const handleBlockClick = (event: React.MouseEvent<HTMLButtonElement>, block: string) => {
       if (event.ctrlKey || event.metaKey) {
         window.open(getBlockWikiUrl(block), "_blank", "noopener,noreferrer");
       } else onUpdateBlock(idx, block);
-    };
-    const copySwatchColor = (event: React.MouseEvent<HTMLDivElement>) => {
-      event.preventDefault();
-      const shade = getShadeAtPointer(event.clientY, event.currentTarget.getBoundingClientRect(), swatchShades);
-      const [r, g, b] = getShadedRgb({ id: idx, shade });
-      onCopyColorToClipboard(r, g, b, { x: event.clientX, y: event.clientY });
     };
     const isMissing = missingColorKeys.has(getBaseColorKey(idx));
     const { all: allBlocks, regular: regularBlocks, custom: customBlocks } = getBlockGroups(idx);
@@ -584,43 +505,14 @@ export const PanelColorBlockTable = memo(function PanelColorBlockTable({
       ? (selectedBlock ? getBaseSortRequiredCount(idx) : 0)
       : getBaseDisplayRequiredCount(idx);
     const cells: Record<ColumnId, React.ReactNode> = {
-      clr: idx === TRANSPARENCY_BASE_INDEX ? (
-        <div
+      clr: idx === TRANSPARENCY_BASE_INDEX ? <TransparentSwatch key="clr" /> : (
+        <ColorSwatch
           key="clr"
-          className="w-5 h-5 rounded border border-border transition-shadow"
-          onMouseEnter={event =>
-            queueSwatchTooltip({
-              text: messages.swatches.transparent,
-              x: event.clientX + SWATCH_TOOLTIP_OFFSET_PX,
-              y: event.clientY + SWATCH_TOOLTIP_OFFSET_PX,
-            })
-          }
-          onMouseMove={event =>
-            queueSwatchTooltip({
-              text: messages.swatches.transparent,
-              x: event.clientX + SWATCH_TOOLTIP_OFFSET_PX,
-              y: event.clientY + SWATCH_TOOLTIP_OFFSET_PX,
-            })
-          }
-          onMouseLeave={() => queueSwatchTooltip(null)}
-        >
-          <PackedBlockIcon
-            atlasKey="world_border"
-            atlasName="primary"
-            alt={messages.swatches.transparent}
-            className="w-full h-full"
-          />
-        </div>
-      ) : (
-        <div
-          key="clr"
-          className="w-5 h-5 rounded border border-border cursor-pointer hover:ring-1 hover:ring-primary/50 transition-shadow"
-          style={getColorSwatchStyle(idx)}
-          onMouseEnter={event => handleSwatchTooltip(event, idx, swatchShades)}
-          onMouseMove={event => handleSwatchTooltip(event, idx, swatchShades)}
-          onMouseLeave={() => queueSwatchTooltip(null)}
-          onClick={copySwatchColor}
-          onContextMenu={copySwatchColor}
+          usedShades={imageValid ? usedShadesByColorKey.get(getBaseColorKey(idx)) : undefined}
+          rgbForShade={shade => getShadedRgb({ id: idx, shade })}
+          shadeCounts={imageValid && hasRequiredCol ? shadeCountsByColorKey.get(getBaseColorKey(idx)) : undefined}
+          formatRequiredCount={formatRequiredCount}
+          onCopy={onCopyColorToClipboard}
         />
       ),
       id: (
@@ -786,19 +678,17 @@ export const PanelColorBlockTable = memo(function PanelColorBlockTable({
     getBaseColorKey,
     getBaseDisplayRequiredCount,
     getBaseSortRequiredCount,
-    getColorSwatchShades,
-    getColorSwatchStyle,
+    formatRequiredCount,
     gridColsStyle,
-    handleSwatchTooltip,
+    hasRequiredCol,
+    imageValid,
     missingColorKeys,
     onCopyColorToClipboard,
     onUpdateBlock,
-    queueSwatchTooltip,
     selectedBlocks,
     showStacks,
     visibleColumns,
   ]);
-  // The swatch tooltip follows the pointer; the rows it hovers over stay as they are.
   const usedRows = useMemo(() => usedIndices.map(renderColorRow), [usedIndices, renderColorRow]);
   const unusedRows = useMemo(
     () => showUnusedColors ? unusedIndices.map(renderColorRow) : null,
@@ -993,15 +883,6 @@ export const PanelColorBlockTable = memo(function PanelColorBlockTable({
           )}
         </div>
       </section>
-      {swatchTooltip && (
-        <div
-          className="fixed z-50 pointer-events-none px-1.5 py-1 rounded border border-border bg-popover text-popover-foreground text-[10px] font-mono whitespace-nowrap"
-          style={{ left: swatchTooltip.x, top: swatchTooltip.y }}
-        >
-          <span>{swatchTooltip.text}</span>
-          {swatchTooltip.accentText && <span className="text-primary">{swatchTooltip.accentText}</span>}
-        </div>
-      )}
     </>
   );
 });

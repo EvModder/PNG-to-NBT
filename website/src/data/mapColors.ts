@@ -9,6 +9,7 @@
  * Callers:
  * - src/Index.tsx
  * - src/api/generateTile.ts
+ * - src/components/ColorSwatch.tsx
  * - src/components/PanelColorBlockTable.tsx
  * - src/components/PanelCustomColors.tsx
  * - src/components/ToolbarBuildSettings.tsx
@@ -31,18 +32,17 @@
  * - src/lib/shapeAnalysis.ts
  * - src/lib/suppressLoadMarkers.ts
  * - src/utils/color.ts
- * - src/utils/colorSwatch.ts
  * - src/utils/colorTableLayout.ts
  * - src/utils/conversion.ts
  * - src/utils/customColors.ts
  */
 // Callers:
 // - src/Index.tsx
+// - src/components/ColorSwatch.tsx
 // - src/components/PanelColorBlockTable.tsx
 // - src/components/PanelCustomColors.tsx
 // - src/components/ToolbarBuildSettings.tsx
 // - src/lib/nbtExport.ts
-// - src/utils/colorSwatch.ts
 export { Shade } from "@/types/color";
 import type { ColorRgbBase } from "@/types/color";
 

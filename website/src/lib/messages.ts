@@ -14,6 +14,7 @@
  *
  * Callers:
  * - src/Index.tsx
+ * - src/components/ColorSwatch.tsx
  * - src/components/ImageColorNotice.tsx
  * - src/components/PackedBlockIcon.tsx
  * - src/components/PanelColorBlockTable.tsx
@@ -208,6 +209,7 @@ function formatDimensionChangeLines(
 
 // Callers:
 // - src/Index.tsx
+// - src/components/ColorSwatch.tsx
 // - src/components/ImageColorNotice.tsx
 // - src/components/PackedBlockIcon.tsx
 // - src/components/PanelColorBlockTable.tsx
