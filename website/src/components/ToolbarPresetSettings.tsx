@@ -11,6 +11,7 @@ import { messages } from "@/lib/messages";
 import { CRUBTECH_PRESET_NAME, UNSAVED_PRESET_NAME, type BlockPreset } from "@/data/presets";
 import { SupportMode } from "@/types/ui";
 import { ToolbarBuildSettings, type ToolbarBuildSettingsProps } from "@/components/ToolbarBuildSettings";
+import { WrapSeparator } from "@/components/WrapSeparator";
 import {
   DESTRUCTIVE_SQUARE_ICON_BUTTON_CLASS,
   MUTED_SQUARE_ICON_BUTTON_CLASS,
@@ -144,7 +145,7 @@ export function ToolbarPresetSettings({
         </div>
         {showSupportModeSelector && (
           <>
-            <span aria-hidden="true" className="vertical-separator" />
+            <WrapSeparator />
             <div className="inline-flex items-center gap-1 shrink-0">
               <span className={ACCENT_SMALL_LABEL_TEXT_CLASS}>{messages.supportMode.label}</span>
               <select

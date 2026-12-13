@@ -15,6 +15,7 @@ import {
   DEFAULT_DOMINATE_VOID_SHADE_FILLER_BLOCK,
   DEFAULT_RECESSIVE_VOID_SHADE_FILLER_BLOCK,
 } from "@/data/defaultSettings";
+import { WrapSeparator } from "@/components/WrapSeparator";
 import { messages } from "@/lib/messages";
 import { isGrowthCoverEnabled, isGrowthCoverValid } from "@/lib/environmentalSupport";
 import { ACCENT_SMALL_LABEL_TEXT_CLASS } from "@/data/uiClasses";
@@ -354,7 +355,7 @@ export function ToolbarFillerSettings({
     >
       {groups.map((group, index) => (
         <Fragment key={group.key}>
-          {index > 0 && <span aria-hidden="true" className="vertical-separator mt-1" />}
+          {index > 0 && <WrapSeparator className="mt-1" />}
           {group.node}
         </Fragment>
       ))}
