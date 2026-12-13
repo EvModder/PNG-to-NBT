@@ -83,23 +83,16 @@ function getRowColorRef(row: CustomColorRow): ColorRef {
   return row.baseIndex === null ? { id: row.customIndex, isCustom: true } : { id: row.baseIndex, isCustom: false };
 }
 
-type CustomColumnId = Extract<ColumnId, "clr" | "id" | "name" | "block" | "options" | "required">;
-
 const CUSTOM_TITLE_TEXT_CLASS = `${PANEL_TITLE_TEXT_CLASS} text-cyan-700 dark:text-cyan-300`;
-const CUSTOM_VISIBLE_COLUMNS = new Set<CustomColumnId>(["clr", "id", "name", "block", "options", "required"]);
 const REMOVE_BUTTON_CLASS = DESTRUCTIVE_SWATCH_SIZED_ICON_BUTTON_CLASS;
 
-function isCustomColumnId(column: ColumnId): column is CustomColumnId {
-  return CUSTOM_VISIBLE_COLUMNS.has(column as CustomColumnId);
-}
-
 function buildRowGridTemplate(
-  columns: readonly CustomColumnId[],
+  columns: readonly ColumnId[],
   blockColumnWidthPx: number,
   requiredColumnWidthPx: number,
   blockColumnExpanded: boolean,
 ): string {
-  const columnWidthMap: Record<CustomColumnId, string> = {
+  const columnWidthMap: Record<ColumnId, string> = {
     clr: `${COLOR_TABLE_FIXED_COLUMN_WIDTHS_PX.clr}px`,
     id: `${COLOR_TABLE_FIXED_COLUMN_WIDTHS_PX.id}px`,
     name: `${COLOR_TABLE_FIXED_COLUMN_WIDTHS_PX.name}px`,
@@ -192,8 +185,7 @@ export const PanelCustomColors = memo(function PanelCustomColors({
 
   const visibleColumns = useMemo(
     () =>
-      columnOrder.filter((column): column is CustomColumnId => {
-        if (!isCustomColumnId(column)) return false;
+      columnOrder.filter(column => {
         if (column === "id" && !showIds) return false;
         if (column === "name" && !showNames) return false;
         if (column === "options" && !showOptions) return false;
@@ -268,7 +260,19 @@ export const PanelCustomColors = memo(function PanelCustomColors({
       : (displayBlocks.at(-1) ?? "");
     const textureCollapsed = blockDisplayMode === "textures" && !blockColumnExpanded;
 
-    const cells: Record<CustomColumnId, ReactNode> = {
+    const removeButton = (
+      <button
+        type="button"
+        className={REMOVE_BUTTON_CLASS}
+        title={messages.common.remove}
+        aria-label={messages.common.remove}
+        onClick={() => removableBlock && onRemoveCustomBlock(row.customIndex, removableBlock, row.baseIndex)}
+        disabled={!removableBlock}
+      >
+        <Trash2 size={12} strokeWidth={2.1} />
+      </button>
+    );
+    const cells: Record<ColumnId, ReactNode> = {
       clr: (
         <ColorSwatch
           key="clr"
@@ -311,16 +315,7 @@ export const PanelCustomColors = memo(function PanelCustomColors({
               </option>
             ))}
           </select>
-          <button
-            type="button"
-            className={REMOVE_BUTTON_CLASS}
-            title={messages.common.remove}
-            aria-label={messages.common.remove}
-            onClick={() => removableBlock && onRemoveCustomBlock(row.customIndex, removableBlock, row.baseIndex)}
-            disabled={!removableBlock}
-          >
-            <Trash2 size={12} strokeWidth={2.1} />
-          </button>
+          {removeButton}
         </div>
       ) : (
         <div key="block" className="flex items-center gap-0.5 min-w-0 h-6">
@@ -380,16 +375,7 @@ export const PanelCustomColors = memo(function PanelCustomColors({
               );
             })}
           </div>
-          <button
-            type="button"
-            className={REMOVE_BUTTON_CLASS}
-            title={messages.common.remove}
-            aria-label={messages.common.remove}
-            onClick={() => removableBlock && onRemoveCustomBlock(row.customIndex, removableBlock, row.baseIndex)}
-            disabled={!removableBlock}
-          >
-            <Trash2 size={12} strokeWidth={2.1} />
-          </button>
+          {removeButton}
         </div>
       ),
       options: (

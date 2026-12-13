@@ -429,9 +429,7 @@ export function addStaircaseWaterConvenienceFillers(
 ) {
   const fillerCandidates: FillerCandidate[] = [];
   const occupied = new Set<ShapeCoordKey>();
-  let overallMaxY = -Infinity;
   for (const block of blocks) occupied.add(toShapeCoordKey(block.x, block.y, block.z));
-  for (const block of blocks) if (block.y > overallMaxY) overallMaxY = block.y;
 
   const columns = groupBlocksByColumn(blocks);
   for (let x = 0; x < colorGrid.length; ++x) {
@@ -500,31 +498,15 @@ export function addStaircaseWaterConvenienceFillers(
       let tailEndZ = anchorZ;
       while (tailEndZ + 1 < colorGrid[0].length && primaryPresent[tailEndZ + 1]) ++tailEndZ;
 
-      const liftWaterDelta = anchorY - waterBottom;
-      const canLiftWater =
-        liftWaterDelta > 0 &&
-        waterTop + liftWaterDelta <= overallMaxY;
-
-      const lowerTailDelta = waterBottom - anchorY;
-      const canLowerTail = lowerTailDelta < 0;
-
-      let targetSupportY: number | undefined;
-      if (canLowerTail) {
-        shiftRows(anchorZ, tailEndZ, lowerTailDelta);
-        targetSupportY = waterBottom;
-      } else if (canLiftWater) {
-        shiftRows(waterZPos, waterZPos, liftWaterDelta);
-        targetSupportY = anchorY;
-      } else {
-        continue;
-      }
+      if (anchorY <= waterBottom) continue;
+      shiftRows(anchorZ, tailEndZ, waterBottom - anchorY);
 
       for (let z = waterZPos + 1; z < anchorZ; ++z) {
-        const coord = toShapeCoordKey(x, targetSupportY, z);
+        const coord = toShapeCoordKey(x, waterBottom, z);
         if (occupied.has(coord)) continue;
         fillerCandidates.push({
           x,
-          y: targetSupportY,
+          y: waterBottom,
           z,
           roles: [FillerRole.SupportAll, FillerRole.StairStep, FillerRole.WaterPath],
         });
