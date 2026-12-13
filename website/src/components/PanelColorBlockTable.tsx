@@ -659,7 +659,7 @@ export const PanelColorBlockTable = memo(function PanelColorBlockTable({
     return (
       <div
         key={idx}
-        className={`grid gap-1 items-center py-px text-xs transition-colors min-w-0 odd:bg-[color-mix(in_srgb,hsl(var(--foreground))_2%,hsl(var(--card)))] ${
+        className={`grid gap-1 items-center py-px text-xs min-w-0 odd:bg-[color-mix(in_srgb,hsl(var(--foreground))_4%,hsl(var(--card)))] dark:odd:bg-[color-mix(in_srgb,hsl(var(--foreground))_3%,hsl(var(--card)))] ${
           isMissing ? "relative z-[1] rounded" : ""
         }`}
         style={gridColsStyle}
