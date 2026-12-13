@@ -547,6 +547,12 @@ export function buildStepPhaseBlocks(
         const northKey = cellKey(x, z - 1);
         const requiredNorthOffset = (currentPhaseColorYOffsets.get(southKey) ?? 0) +
           (color.shade === Shade.Dark ? 1 : 0) - northWaterHeight(x, z - 1);
+        // Below-platform water cannot rise with the land it shades, so raised land takes a filler instead.
+        if (belowPlatformWater && requiredNorthOffset > 0 && isWaterColor(colorGrid[x][z - 1])) {
+          shadedByCurrentNorth.delete(southKey);
+          shadedByRepeatedNorth.delete(southKey);
+          continue;
+        }
         if (shadedByCurrentNorth.has(southKey)) {
           setMaxOffset(currentPhaseColorYOffsets, northKey, requiredNorthOffset);
           continue;

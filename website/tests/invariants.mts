@@ -1284,6 +1284,38 @@ function assertScaffoldingDistanceOrder(): void {
   assert.deepEqual(scaffolds.map(coord => distances.get(coord)), [0, 0, 0, 0, 1], "A grounded stack outranks a side connection found first");
 }
 
+function assertFixedStepWater(): void {
+  // Water, then flat land raised by the dark land south of it.
+  const grid: ColorGrid = Array.from({ length: MAP_SIZE }, (_, x) => Array.from({ length: MAP_SIZE }, (_, z) => {
+    const row = (z + (x >> 1)) % 4;
+    return { id: row === 0 ? WATER_BASE_INDEX : 1, isCustom: false, shade: row === 2 ? Shade.Dark : row === 3 ? Shade.Light : Shade.Flat };
+  }));
+  for (const mode of [BuildMode.SuppressStepChecker, BuildMode.SuppressStepPairs] as const) {
+    for (const direction of [SuppressStepDirection.NorthToSouth, SuppressStepDirection.SouthToNorth]) {
+      const shape = generateShapeMap(grid, undefined, true, false, false, { layerGap: 5, selectedMode: mode, selectedStepDirection: direction,
+        mixSteps: true, waterSetting: { kind: "below-platform", drops: [4, 0, 2] } })[mode]!;
+      const phases = buildSuppressStepPhases(mode, direction);
+      let raised = 0;
+      for (const part of shape.parts) {
+        if (part.suppressStepIndex === undefined) continue;
+        const base = Math.min(...part.supportFloorYs) + 1;
+        const phase = phases[part.suppressStepIndex];
+        for (const [coord, cell] of part.cells) {
+          if (Array.isArray(cell)) continue;
+          const [x, y, z] = parseShapeCoordKey(coord);
+          if (cell.id === WATER_BASE_INDEX) assert.equal(y, base, "Zero-drop water stays at the clearing plane");
+          else if (z > 0 && y > base && phase.includeAt(x, z) && grid[x][z].shade === Shade.Flat) {
+            ++raised;
+            const shader = part.cells.get(toShapeCoordKey(x, y, z - 1));
+            assert(Array.isArray(shader) && shader.includes(FillerRole.ShadeSuppress), "Raised flat land gets a level shader above water");
+          }
+        }
+      }
+      assert(raised > 0, `${mode}, ${direction}: exercise raised land`);
+    }
+  }
+}
+
 function assertTwoLayerLatePairEligibilityInvariants(): void {
   const transparent = TRANSPARENT_COLOR;
   const solid = { id: 1, isCustom: false, shade: Shade.Flat } satisfies ShadedColorRef;
@@ -3245,6 +3277,7 @@ async function main(): Promise<number> {
   await assertTripwireInvariants();
   await assertScaffoldingStateInvariants();
   assertScaffoldingDistanceOrder();
+  assertFixedStepWater();
   await assertPaletteCollapseModeInvariants();
   await assertWestEastSlopeExportInvariant();
   await assertEnvironmentalSupport();
