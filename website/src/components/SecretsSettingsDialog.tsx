@@ -151,7 +151,7 @@ function OptionSelectRow<T extends string>({
         value={value}
         onChange={event => onValueChange(event.target.value as T)}
         aria-label={selectLabel}
-        className="h-6 min-w-0 shrink-0 rounded border border-border bg-input px-1.5 text-xs text-foreground"
+        className="h-5 min-w-0 shrink-0 rounded border border-border bg-input px-1.5 text-xs text-foreground"
       >
         {options.map(option => (
           <option key={option} value={option} disabled={optionDisabled?.(option)}>{optionLabel ? optionLabel(option) : option}</option>
@@ -250,7 +250,7 @@ export function SecretsSettingsDialog({
       className="m-auto w-[calc(100%-2rem)] max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto bg-card text-foreground border border-border rounded-md shadow-lg backdrop:bg-black/50"
     >
       <div className="p-2 [&_:is(h2,span)]:truncate [&_h2]:leading-normal [&_input]:shrink-0">
-        <div className="flex items-center justify-between mb-2">
+        <div className="flex items-center justify-between mb-1">
           <h2 className={PANEL_TITLE_TEXT_CLASS}>{messages.dialogs.secretSettingsTitle}</h2>
           <button
             type="button"
@@ -263,7 +263,7 @@ export function SecretsSettingsDialog({
             <X size={14} strokeWidth={2.1} />
           </button>
         </div>
-        <div className="grid grid-cols-[minmax(0,1fr)_max-content] gap-x-2 gap-y-0.5 text-xs [&>*]:col-span-2 [&>*]:min-h-6">
+        <div className="grid grid-cols-[minmax(0,1fr)_max-content] gap-x-2 gap-y-0.5 text-xs [&>*]:col-span-2 [&>*]:min-h-5">
           <OptionRow
             checked={showTransparentRow}
             onChange={setShowTransparentRow}
@@ -377,7 +377,7 @@ export function SecretsSettingsDialog({
                   const value = Number(event.target.value);
                   if (Number.isSafeInteger(value)) setMinSuppressStepOffset(Math.min(SUPPRESS_STEP_LIMITS.maxOffset, Math.max(SUPPRESS_STEP_LIMITS.minOffset, value)));
                 }}
-                className="h-6 w-16 rounded border border-border bg-input px-1.5 text-xs text-foreground"
+                className="h-5 w-16 rounded border border-border bg-input pl-1.5 pr-0 text-xs text-foreground"
               />
             </label>
           </div>
@@ -413,7 +413,7 @@ export function SecretsSettingsDialog({
                   const value = Number(event.target.value);
                   if (Number.isSafeInteger(value)) setMaxStepColorBlockLift(Math.min(SUPPRESS_STEP_LIMITS.maxLift, Math.max(0, value)));
                 }}
-                className="h-6 w-16 rounded border border-border bg-input px-1.5 text-xs text-foreground"
+                className="h-5 w-16 rounded border border-border bg-input pl-1.5 pr-0 text-xs text-foreground"
               />
             </label>
           </div>
@@ -467,7 +467,7 @@ export function SecretsSettingsDialog({
               value={minecraftVersion}
               aria-label={messages.dialogs.options.minecraftVersion}
               onChange={event => setMinecraftVersion(event.target.value as MinecraftVersion)}
-              className="h-6 min-w-0 shrink-0 rounded border border-border bg-input px-1.5 text-xs text-foreground"
+              className="h-5 min-w-0 shrink-0 rounded border border-border bg-input px-1.5 text-xs text-foreground"
             >
               {Object.entries(MINECRAFT_VERSIONS).map(([version, { label }]) => (
                 <option key={version} value={version}>{label}</option>
