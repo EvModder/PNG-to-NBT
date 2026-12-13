@@ -20,10 +20,14 @@ export default defineConfig({
       output: {
         codeSplitting: {
           groups: [{
+            // Grouped first, or the icons chunk takes React as its dependency and every icon change renames both.
+            name: "react",
+            test: /\/node_modules\/(react|react-dom|scheduler)\//,
+            priority: 1,
+          }, {
             debugName: "dependencies",
             name(id) {
               if (!id.includes("/node_modules/")) return null;
-              if (id.includes("/react/") || id.includes("/react-dom/")) return "react";
               if (id.includes("/lucide-react/")) return "icons";
               if (id.includes("/utif/")) return "tiff";
               return "vendor";
