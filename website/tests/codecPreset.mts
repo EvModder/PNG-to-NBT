@@ -38,7 +38,7 @@ const standard: FullPreset = {
   suppressStepDirection: SuppressStepDirection.EastToWest, vsFillerLoadSpotDirection: SuppressStepDirection.NorthToSouth,
   minecraftVersion: "26.2", suppress2LayerLatePairsGap: 1, layerGap: 5,
   lightWaterDrop: 0, flatWaterDrop: 2, darkWaterDrop: 4, westEastSlopeRun: 1, westEastSlopeRise: 0,
-  partyMinHeight: false, joinTiles: false,
+  partyMinHeight: false,
 };
 
 let roundTrips = 0;
@@ -273,11 +273,12 @@ await roundTrip({ ...custom, blockPreset: { ...custom.blockPreset, name: "Long n
 await roundTrip({ ...standard, westEastSlopeRise: -(2 ** 52) });
 
 // Only explicit shared fields are serialized, never stray device preferences.
-assert.equal(await encodeFullPreset({ ...standard, autoFixInvalidColors: true, belowPlatformWater: true } as FullPreset), await encodeFullPreset(standard));
+assert.equal(await encodeFullPreset({ ...standard, autoFixInvalidColors: true, forceZ129: true } as FullPreset), await encodeFullPreset(standard));
 const defaultSelection = { ...custom, selectedBlocksCustom: {} };
 const decodedDefault = await decodeFullPreset(await encodeFullPreset(defaultSelection));
 assert.deepEqual(decodedDefault?.selectedBlocksCustom, { 0: custom.customColors[0].blocks[0], 1: "example:other", 2: "" });
 
+const raw = (bytes: Uint8Array) => `r${Buffer.from(bytes).toString("base64url").replace(/[Z_-]/g, char => `Z${"Z-_".indexOf(char)}`)}`;
 // A simple all-empty fixture makes byte offsets explicit for corruption checks.
 const empty: FullPreset = {
   ...standard,
@@ -290,7 +291,14 @@ const emptyEncoded = await roundTrip(empty);
 const bytes = (await decodeUrlParamBytes(emptyEncoded.replace(/Z([012])/g, (_, digit) => "Z-_"[Number(digit)])))!;
 // Pin field/enum order, not mutable catalog positions or compressor-specific output.
 assert.equal(Buffer.from(bytes).toString("hex"),
-  "04a726" + "00".repeat(64) + "06000214000000000000000700020105000204000000");
+  "05ffffffcf03a726" + "00".repeat(64) + "50000214000000000000070000020501000204000000");
+// A built-in preset is named, not spelled out, and a link holds only the settings it was given.
+const partial: FullPreset = { blockPreset: standard.blockPreset, customColors: [], selectedBlocksCustom: {}, minecraftVersion: "26.2",
+  buildMode: BuildMode.StaircaseGroup, supportMode: SupportMode.None, buildAtWorldMinY: true, belowPlatformWater: false };
+const partialBytes = Buffer.from("05808c8028a72609" + Buffer.from("Fullblock").toString("hex") + "00010700", "hex");
+assert.equal(await roundTrip(partial), raw(partialBytes));
+assert.equal(await decodeFullPreset(raw(Buffer.from(partialBytes.toString("hex").replace("46756c6c", "47756c6c"), "hex"))), null, "An unknown built-in name");
+await roundTrip({ ...partial, blockPreset: custom.blockPreset, customColors: custom.customColors, selectedBlocksCustom: custom.selectedBlocksCustom });
 const compression = Object.getOwnPropertyDescriptor(globalThis, "CompressionStream");
 try {
   Object.defineProperty(globalThis, "CompressionStream", { configurable: true, value: undefined });
@@ -300,7 +308,6 @@ try {
   if (compression) Object.defineProperty(globalThis, "CompressionStream", compression);
   else Reflect.deleteProperty(globalThis, "CompressionStream");
 }
-const raw = (bytes: Uint8Array) => `r${Buffer.from(bytes).toString("base64url").replace(/[Z_-]/g, char => `Z${"Z-_".indexOf(char)}`)}`;
 
 // Format 1 counted blocks in its own catalog order, visible and hidden.
 const format1Blocks = { 7: "oak_leaves", 11: "bedrock", 28: "sniffer_egg" };
@@ -316,9 +323,12 @@ const publishedFallbackBytes = Buffer.from("03a7260001096578616d706c653a61" + "0
 const publishedFallback = { ...empty, blockPreset: { name: "", selectedBlocks: { ...empty.blockPreset.selectedBlocks, 0: "example:a" },
   blockFallbacks: { 0: ["example:b"] } } };
 assert.deepEqual(await decodeFullPreset(raw(publishedFallbackBytes)), publishedFallback);
-for (const [partyMinHeight, joinTiles] of [[true, false], [false, true], [true, true]]) {
-  await roundTrip({ ...empty, partyMinHeight, joinTiles });
-  await roundTrip({ ...withFallbacks, partyMinHeight, joinTiles });
+await roundTrip({ ...empty, partyMinHeight: true });
+await roundTrip({ ...withFallbacks, partyMinHeight: true });
+// Format 4 wrote every setting; its retired Combine tiles flag (256) is read and dropped.
+for (const [flags, partyMinHeight] of [["06", false], ["8602", false], ["8603", true]] as const) {
+  assert.deepEqual(await decodeFullPreset(raw(Buffer.from("04a726" + "00".repeat(64) + flags + "000214000000000000000700020105000204000000", "hex"))),
+    { ...empty, partyMinHeight });
 }
 
 // TEMP: published text URLs remain readable, but never restore their retired
@@ -367,14 +377,15 @@ for (const [section, value] of [[1, "999"], [4, "invalid"], [5, "invalid"], [6, 
 for (let length = 0; length < bytes.length; ++length) {
   assert.equal(await decodeFullPreset(raw(bytes.subarray(0, length))), null, `truncated at ${length}`);
 }
-const flagsOffset = 4 + BASE_COLORS.length + 1;
-for (const [offset, value] of [[0, 1], [0, 255], [1, 0], [2, 127], [3, 1], [4, 255], [flagsOffset + 10, 255], [flagsOffset + 11, 255]]) {
+// Format, a five-byte mask, the data version, then the name, blocks and custom colors; the booleans precede the values.
+const booleansOffset = 9 + BASE_COLORS.length + 1;
+for (const [offset, value] of [[0, 1], [0, 255], [5, 4], [6, 0], [7, 127], [8, 1], [9, 255], [booleansOffset + 10, 255], [booleansOffset + 11, 255]]) {
   const corrupt = bytes.slice(); corrupt[offset] = value;
   assert.equal(await decodeFullPreset(raw(corrupt)), null, `corrupt offset ${offset}`);
 }
 assert.equal(await decodeFullPreset(raw(Uint8Array.from([...bytes, 0]))), null);
-// Flags are a varint; a bit no setting uses is rejected.
-assert.equal(await decodeFullPreset(raw(Uint8Array.from([...bytes.subarray(0, flagsOffset), 0x86, 0x80, 0x40, ...bytes.subarray(flagsOffset + 1)]))), null);
+// The booleans share an integer; a bit beyond the ones the link carries is rejected.
+assert.equal(await decodeFullPreset(raw(Uint8Array.from([...bytes.subarray(0, booleansOffset), 0x80, 0x02, ...bytes.subarray(booleansOffset + 1)]))), null);
 const fallbackBytes = (await decodeUrlParamBytes(fallbackUrl.replace(/Z([012])/g, (_, digit) => "Z-_"[Number(digit)])))!;
 for (let length = 0; length < fallbackBytes.length; ++length) {
   assert.equal(await decodeFullPreset(raw(fallbackBytes.subarray(0, length))), null, `truncated fallback at ${length}`);
@@ -385,14 +396,14 @@ for (const section of [[], [63], [1], [1, 62, 1, 2], [1, 18, 0], [1, 18, 1, 0]])
 }
 // Invalid lengths, UTF-8, overlong and overflowing varints.
 for (const nameBytes of [[255, 255, 255, 255, 127], [128, 0], [1, 255], Array(9).fill(255)]) {
-  assert.equal(await decodeFullPreset(raw(Uint8Array.from([...bytes.subarray(0, 3), ...nameBytes, ...bytes.subarray(4)]))), null);
+  assert.equal(await decodeFullPreset(raw(Uint8Array.from([...bytes.subarray(0, 8), ...nameBytes, ...bytes.subarray(9)]))), null);
 }
 for (const malformed of ["", "r%%%", "zAAAA", "xAA", `${emptyEncoded}Z`, `${emptyEncoded}Z3`, `${emptyEncoded}Za`, `${emptyEncoded}-`, `${emptyEncoded}_`, raw(new TextEncoder().encode("Old preset|0,1,2|{}"))]) {
   assert.equal(await decodeFullPreset(malformed), null);
 }
 for (const invalid of [
   { layerGap: -1 }, { flatWaterDrop: 0.5 }, { darkWaterDrop: Infinity }, { westEastSlopeRise: Number.MAX_SAFE_INTEGER },
-  { proPaletteSeed: undefined }, { partyMinHeight: undefined }, { buildMode: "unknown" }, { minecraftVersion: "unknown" },
+  { buildMode: "unknown" }, { minecraftVersion: "unknown" },
   { blockPreset: { ...standard.blockPreset, name: "\ud800" } },
   { customColors: [{ r: 256, g: 0, b: 0, blocks: [] }] },
 ]) {

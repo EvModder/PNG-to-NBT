@@ -34,6 +34,7 @@ export function normalizeBlockFallbacks(value: unknown, selected: Record<number,
 
 // Callers:
 // - src/Index.tsx
+// - src/lib/codecPreset.ts
 export function areBlockFallbacksEqual(left: BlockPreset["blockFallbacks"], right: BlockPreset["blockFallbacks"]): boolean {
   return BASE_COLORS.every((_, id) => {
     const a = left?.[id] ?? [], b = right?.[id] ?? [];

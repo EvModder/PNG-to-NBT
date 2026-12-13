@@ -8,9 +8,9 @@
  * - PresetReader
  * - block
  * - PresetHead
- * - readSettings()
  * - readBlockFallbacks()
  * - ImportedPreset
+ * - readSetting()
  *
  * Callers:
  * - src/Index.tsx
@@ -18,7 +18,7 @@
  */
 import { MINECRAFT_VERSIONS, type MinecraftVersion } from "@/data/minecraftVersions";
 import { STORAGE_KEYS } from "@/data/storageKeys";
-import { BUILTIN_PRESET_NAMES, getBuiltinPreset, type BlockPreset } from "@/data/presets";
+import { arePresetBlocksEqual, BUILTIN_PRESET_NAMES, getBuiltinPreset, type BlockPreset } from "@/data/presets";
 import type { ColorRgb } from "@/types/color";
 import { BuildMode, SuppressStepDirection } from "@/types/conversion";
 import { SupportMode } from "@/types/ui";
@@ -26,49 +26,53 @@ import { decodeUrlParamBytes, encodeUrlParamBytes } from "@/lib/codecUrlParam";
 import { getSelectedCustomColorBlock } from "@/utils/customColors";
 import { sanitizeUserBlockEntry } from "@/lib/blockId";
 import { getMinecraftCatalog } from "@/lib/minecraftVersion";
-import { normalizeBlockFallbacks } from "@/lib/presetFallbacks";
+import { areBlockFallbacksEqual, normalizeBlockFallbacks } from "@/lib/presetFallbacks";
 
+// The settings a share link can carry, in the order of STORAGE_KEYS; the link format follows it.
 export interface SharedSettings {
   supportFiller: string;
   growthCover: string;
   shadeFiller: string;
   crubTechShadeBreakableFillerBlock: string;
   crubTechShadePushableFillerBlock: string;
-  supportMode: SupportMode;
-  buildMode: BuildMode;
   suppress2LayerLateFillerBlock: string;
-  suppress2LayerLatePairsGap: number;
-  proPaletteSeed: boolean;
-  mixSteps: boolean;
-  keepSuppressExtras: boolean;
-  buildAtWorldMinY: boolean;
-  crubTech: boolean;
-  suppressStepDirection: SuppressStepDirection;
-  suppressCenterOut: boolean;
   dominateVoidFillerBlock: string;
   recessiveVoidFillerBlock: string;
-  layerGap: number;
+  buildMode: BuildMode;
+  supportMode: SupportMode;
+  suppressStepDirection: SuppressStepDirection;
+  suppressCenterOut: boolean;
   vsFillerLoadSpotDirection: SuppressStepDirection;
+  partyMinHeight: boolean;
+  proPaletteSeed: boolean;
+  layerGap: number;
+  suppress2LayerLatePairsGap: number;
+  crubTech: boolean;
+  mixSteps: boolean;
+  keepSuppressExtras: boolean;
   lightWaterDrop: number;
   flatWaterDrop: number;
   darkWaterDrop: number;
-  // Version is the only shared secret setting; block availability depends on it.
-  minecraftVersion: MinecraftVersion;
+  buildAtWorldMinY: boolean;
+  applySupportFloorYs: boolean;
+  belowPlatformWater: boolean;
   westEastSlopeEnabled: boolean;
   westEastSlopeRun: number;
   westEastSlopeRise: number;
-  partyMinHeight: boolean;
-  joinTiles: boolean;
+  // Every link carries the version: block availability depends on it.
+  minecraftVersion: MinecraftVersion;
 }
 
-interface FullPreset extends SharedSettings {
+// A link carries the settings its sender chose to share; the rest keep the reader's own values.
+interface FullPreset extends Partial<SharedSettings> {
+  minecraftVersion: MinecraftVersion;
   blockPreset: BlockPreset;
   customColors: ColorRgb[];
   selectedBlocksCustom: Record<number, string>;
 }
 
 // codecPresetLegacy.ts reads the older formats.
-const FORMAT_VERSION = 4;
+const FORMAT_VERSION = 5;
 // Alphanumeric transport: Z0 = Z, Z1 = -, Z2 = _. Escape Z itself to avoid ambiguity.
 const TRANSPORT_ESCAPES = "Z-_";
 const TEXT_ENCODER = new TextEncoder();
@@ -206,26 +210,20 @@ function enumCodec<T extends string>(values: readonly T[]): ValueCodec<T> {
   };
 }
 
-type BooleanKey = { [K in keyof SharedSettings]: SharedSettings[K] extends boolean ? K : never }[keyof SharedSettings];
-type ValueKey = Exclude<keyof SharedSettings, BooleanKey | "minecraftVersion">;
-
-// Wire schema: retain bit positions, field order and enum order, or bump FORMAT_VERSION.
-const BOOLEAN_BITS: Record<BooleanKey, number> = {
-  proPaletteSeed: 1,
-  mixSteps: 2,
-  buildAtWorldMinY: 4,
-  crubTech: 8,
-  westEastSlopeEnabled: 16,
-  suppressCenterOut: 32,
-  keepSuppressExtras: 64,
-  partyMinHeight: 128,
-  joinTiles: 256,
-};
 const direction = enumCodec([
   SuppressStepDirection.EastToWest, SuppressStepDirection.WestToEast,
   SuppressStepDirection.NorthToSouth, SuppressStepDirection.SouthToNorth,
 ]);
-const VALUE_CODECS: { [K in ValueKey]: ValueCodec<SharedSettings[K]> } = {
+type SettingKey = Exclude<keyof SharedSettings, "minecraftVersion">;
+type BooleanKey = { [K in SettingKey]: SharedSettings[K] extends boolean ? K : never }[SettingKey];
+type ValueKey = Exclude<SettingKey, BooleanKey>;
+
+// Wire schema of format 5, in the order of SharedSettings. A link opens with a mask of what it carries:
+// bit 0 for the preset's blocks, then one bit per entry here. The booleans it carries share one integer (null below).
+// New settings go at the end, where links written before them simply lack the bit.
+// A setting that stops being shared keeps its entry and is no longer sent.
+// Moving or removing an entry, or changing how a value is written (enum order included), needs a new FORMAT_VERSION.
+const SETTINGS: { [K in SettingKey]: SharedSettings[K] extends boolean ? null : ValueCodec<SharedSettings[K]> } = {
   supportFiller: block,
   growthCover: block,
   shadeFiller: block,
@@ -234,7 +232,6 @@ const VALUE_CODECS: { [K in ValueKey]: ValueCodec<SharedSettings[K]> } = {
   suppress2LayerLateFillerBlock: block,
   dominateVoidFillerBlock: block,
   recessiveVoidFillerBlock: block,
-  supportMode: enumCodec([SupportMode.None, SupportMode.All, SupportMode.Steps, SupportMode.Fragile, SupportMode.Water]),
   buildMode: enumCodec([
     BuildMode.Flat, BuildMode.InclineUp, BuildMode.InclineDown,
     BuildMode.StaircaseNorthline, BuildMode.StaircaseSouthline, BuildMode.StaircaseClassic,
@@ -243,25 +240,38 @@ const VALUE_CODECS: { [K in ValueKey]: ValueCodec<SharedSettings[K]> } = {
     BuildMode.SuppressStepPairs, BuildMode.SuppressStepChecker, BuildMode.Suppress2Layer,
     BuildMode.Suppress2LayerLateFillers, BuildMode.Suppress2LayerLatePairs,
   ]),
+  supportMode: enumCodec([SupportMode.None, SupportMode.All, SupportMode.Steps, SupportMode.Fragile, SupportMode.Water]),
   suppressStepDirection: direction,
+  suppressCenterOut: null,
   vsFillerLoadSpotDirection: direction,
-  suppress2LayerLatePairsGap: integer,
+  partyMinHeight: null,
+  proPaletteSeed: null,
   layerGap: integer,
+  suppress2LayerLatePairsGap: integer,
+  crubTech: null,
+  mixSteps: null,
+  keepSuppressExtras: null,
   lightWaterDrop: integer,
   flatWaterDrop: integer,
   darkWaterDrop: integer,
+  buildAtWorldMinY: null,
+  applySupportFloorYs: null,
+  belowPlatformWater: null,
+  westEastSlopeEnabled: null,
   westEastSlopeRun: integer,
   westEastSlopeRise: signedInteger,
 };
-const BOOLEAN_KEYS = Object.keys(BOOLEAN_BITS) as BooleanKey[];
-const KNOWN_FLAGS = Object.values(BOOLEAN_BITS).reduce((bits, bit) => bits | bit, 0);
-const VALUE_KEYS = Object.keys(VALUE_CODECS) as ValueKey[];
+const SETTING_KEYS = Object.keys(SETTINGS) as SettingKey[];
+const isBooleanKey = (key: SettingKey): key is BooleanKey => SETTINGS[key] === null;
+const hasBit = (bits: number, bit: number) => Math.floor(bits / 2 ** bit) % 2 === 1;
 
-function writeSetting<K extends ValueKey>(writer: PresetWriter, preset: SharedSettings, key: K, catalog: PresetCatalog): void {
-  VALUE_CODECS[key].write(writer, preset[key], catalog);
+function writeSetting<K extends ValueKey>(writer: PresetWriter, preset: Partial<SharedSettings>, key: K, catalog: PresetCatalog): void {
+  (SETTINGS[key] as ValueCodec<SharedSettings[K]>).write(writer, preset[key]!, catalog);
 }
-function readSetting<K extends ValueKey>(reader: PresetReader, preset: SharedSettings, key: K, catalog: PresetCatalog): void {
-  preset[key] = VALUE_CODECS[key].read(reader, catalog);
+// Callers:
+// - src/lib/codecPresetLegacy.ts
+export function readSetting<K extends ValueKey>(reader: PresetReader, preset: Partial<SharedSettings>, key: K, catalog: PresetCatalog): void {
+  preset[key] = (SETTINGS[key] as ValueCodec<SharedSettings[K]>).read(reader, catalog);
 }
 
 // Callers:
@@ -270,12 +280,20 @@ export async function encodeFullPreset(preset: FullPreset): Promise<string> {
   const dataVersion = MINECRAFT_VERSIONS[preset.minecraftVersion]?.dataVersion;
   if (dataVersion === undefined) throw new Error("Invalid preset Minecraft version");
   const catalog = getPresetCatalog(dataVersion);
-  const fallbacks = Object.entries(normalizeBlockFallbacks(preset.blockPreset.blockFallbacks, preset.blockPreset.selectedBlocks) ?? {});
+  const { name, selectedBlocks, blockFallbacks } = preset.blockPreset;
+  // A built-in preset is named and not spelled out, so it opens as that built-in even after its blocks change.
+  // If one is ever renamed or removed, its old name has to stay readable here.
+  const builtin = getBuiltinPreset(name);
+  const spelled = !builtin || !arePresetBlocksEqual(builtin.selectedBlocks, selectedBlocks) || !areBlockFallbacksEqual(builtin.blockFallbacks, blockFallbacks);
+  const fallbacks = spelled ? Object.entries(normalizeBlockFallbacks(blockFallbacks, selectedBlocks) ?? {}) : [];
+  const keys = SETTING_KEYS.filter(key => preset[key] !== undefined);
+  const booleans = keys.filter(isBooleanKey);
   const writer = new PresetWriter();
   writer.byte(FORMAT_VERSION);
+  writer.uint(keys.reduce((mask, key) => mask + 2 ** (SETTING_KEYS.indexOf(key) + 1), Number(spelled)));
   writer.uint(dataVersion);
-  writer.text(preset.blockPreset.name);
-  catalog.blocks.forEach((row, id) => writer.block(preset.blockPreset.selectedBlocks[id] ?? "", row, catalog.excluded[id]));
+  writer.text(name);
+  if (spelled) catalog.blocks.forEach((row, id) => writer.block(selectedBlocks[id] ?? "", row, catalog.excluded[id]));
   writer.uint(preset.customColors.length);
   preset.customColors.forEach((color, id) => {
     writer.byte(color.r);
@@ -285,14 +303,9 @@ export async function encodeFullPreset(preset: FullPreset): Promise<string> {
     for (const value of color.blocks) writer.text(value);
     writer.block(getSelectedCustomColorBlock(preset.selectedBlocksCustom, id, preset.customColors), color.blocks);
   });
-  let flags = 0;
-  for (const key of BOOLEAN_KEYS) {
-    if (typeof preset[key] !== "boolean") throw new Error("Invalid preset boolean");
-    if (preset[key]) flags |= BOOLEAN_BITS[key];
-  }
-  writer.uint(flags);
-  for (const key of VALUE_KEYS) writeSetting(writer, preset, key, catalog);
-  writer.uint(fallbacks.length);
+  if (booleans.length) writer.uint(booleans.reduce((bits, key, bit) => bits + Number(preset[key]) * 2 ** bit, 0));
+  for (const key of keys) if (!isBooleanKey(key)) writeSetting(writer, preset, key, catalog);
+  if (spelled) writer.uint(fallbacks.length);
   for (const [key, blocks] of fallbacks) {
     const id = Number(key);
     writer.uint(id);
@@ -304,7 +317,7 @@ export async function encodeFullPreset(preset: FullPreset): Promise<string> {
 }
 
 // Reads what every binary format shares, from the Minecraft version through the custom colors.
-function readPresetHead(reader: PresetReader, getCatalog = getPresetCatalog) {
+function readPresetHead(reader: PresetReader, getCatalog = getPresetCatalog, spelled = true) {
   const dataVersion = reader.uint();
   const versions = Object.keys(MINECRAFT_VERSIONS) as MinecraftVersion[];
   if (dataVersion < MINECRAFT_VERSIONS[versions[0]].dataVersion) return null;
@@ -312,7 +325,9 @@ function readPresetHead(reader: PresetReader, getCatalog = getPresetCatalog) {
   if (!minecraftVersion) return null;
   const catalog = getCatalog(dataVersion);
   const name = reader.text();
-  const selectedBlocks = Object.fromEntries(catalog.blocks.map((row, id) => [id, reader.block(row, catalog.excluded[id])]));
+  const builtin = spelled ? undefined : getBuiltinPreset(name);
+  if (!spelled && !builtin) return null;
+  const selectedBlocks = Object.fromEntries(catalog.blocks.map((row, id) => [id, builtin ? builtin.selectedBlocks[id] ?? "" : reader.block(row, catalog.excluded[id])]));
   const customColors: ColorRgb[] = [];
   const selectedBlocksCustom: Record<number, string> = {};
   const count = reader.count();
@@ -325,19 +340,9 @@ function readPresetHead(reader: PresetReader, getCatalog = getPresetCatalog) {
     customColors.push({ r, g, b, blocks });
     selectedBlocksCustom[id] = selected;
   }
-  return { minecraftVersion, catalog, name, selectedBlocks, customColors, selectedBlocksCustom };
+  return { minecraftVersion, catalog, name, selectedBlocks, customColors, selectedBlocksCustom, builtin };
 }
 export type PresetHead = NonNullable<ReturnType<typeof readPresetHead>>;
-
-// Callers:
-// - src/lib/codecPresetLegacy.ts
-export function readSettings(reader: PresetReader, head: PresetHead, flags: number, omit?: ValueKey): SharedSettings {
-  // Every required field is assigned by the schema or the caller before returning.
-  const settings = { minecraftVersion: head.minecraftVersion } as SharedSettings;
-  for (const key of BOOLEAN_KEYS) settings[key] = !!(flags & BOOLEAN_BITS[key]);
-  for (const key of VALUE_KEYS) if (key !== omit) readSetting(reader, settings, key, head.catalog);
-  return settings;
-}
 
 // Callers:
 // - src/lib/codecPresetLegacy.ts
@@ -355,15 +360,20 @@ export function readBlockFallbacks(reader: PresetReader, { catalog, selectedBloc
   return blockFallbacks;
 }
 
-function readPresetTail(reader: PresetReader, head: PresetHead) {
-  const flags = reader.uint();
-  if (flags & ~KNOWN_FLAGS) return null;
-  const settings = readSettings(reader, head, flags);
-  const blockFallbacks = readBlockFallbacks(reader, head);
+function readPresetTail(reader: PresetReader, head: PresetHead, mask: number) {
+  if (mask >= 2 ** SETTING_KEYS.length) return null;
+  const keys = SETTING_KEYS.filter((_, bit) => hasBit(mask, bit));
+  const booleans = keys.filter(isBooleanKey);
+  const bits = booleans.length ? reader.uint() : 0;
+  if (bits >= 2 ** booleans.length) return null;
+  const settings: Partial<SharedSettings> = {};
+  booleans.forEach((key, bit) => settings[key] = hasBit(bits, bit));
+  for (const key of keys) if (!isBooleanKey(key)) readSetting(reader, settings, key, head.catalog);
+  const blockFallbacks = head.builtin ? head.builtin.blockFallbacks ?? {} : readBlockFallbacks(reader, head);
   return blockFallbacks && { settings, blockFallbacks };
 }
 
-async function decodeBinaryPreset(encoded: string): Promise<FullPreset | null> {
+async function decodeBinaryPreset(encoded: string): Promise<ImportedPreset | null> {
   try {
     if (!/^[A-Za-z0-9]+$/.test(encoded)) return null;
     const unescaped = encoded.replace(/Z(.)?/g, (_, digit: string) => {
@@ -377,13 +387,14 @@ async function decodeBinaryPreset(encoded: string): Promise<FullPreset | null> {
     const format = reader.byte();
     // Older links are rare, so their reader loads only for them.
     const legacy = format === FORMAT_VERSION ? null : await import("@/lib/codecPresetLegacy");
-    const head = readPresetHead(reader, await legacy?.getLegacyCatalog(format));
+    const mask = legacy ? 1 : reader.uint();
+    const head = readPresetHead(reader, await legacy?.getLegacyCatalog(format), hasBit(mask, 0));
     if (!head) return null;
-    const tail = legacy ? legacy.readLegacyPresetTail(reader, head, format) : readPresetTail(reader, head);
+    const tail = legacy ? legacy.readLegacyPresetTail(reader, head, format) : readPresetTail(reader, head, Math.floor(mask / 2));
     if (!tail || reader.remaining !== 0) return null;
-    const { name, selectedBlocks, customColors, selectedBlocksCustom } = head;
+    const { minecraftVersion, name, selectedBlocks, customColors, selectedBlocksCustom } = head;
     const { settings, blockFallbacks } = tail;
-    return { blockPreset: { name, selectedBlocks, ...(Object.keys(blockFallbacks).length ? { blockFallbacks } : {}) }, customColors, selectedBlocksCustom, ...settings };
+    return { blockPreset: { name, selectedBlocks, ...(Object.keys(blockFallbacks).length ? { blockFallbacks } : {}) }, customColors, selectedBlocksCustom, ...settings, minecraftVersion };
   } catch {
     return null;
   }

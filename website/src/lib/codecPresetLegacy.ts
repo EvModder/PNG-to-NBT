@@ -16,7 +16,7 @@ import { SupportMode } from "@/types/ui";
 import { decodeUrlParamBytes } from "@/lib/codecUrlParam";
 import { isBlockAvailable } from "@/lib/minecraftVersion";
 import {
-  block, readBlockFallbacks, readSettings, TEXT_DECODER,
+  block, readBlockFallbacks, readSetting, TEXT_DECODER,
   type ImportedPreset, type PresetHead, type PresetReader, type SharedSettings,
 } from "@/lib/codecPreset";
 
@@ -35,16 +35,31 @@ export async function getLegacyCatalog(format: number) {
   };
 }
 
-// Binary formats 1 to 3 packed the flags into one byte, with 0x80 marking a growth cover appended last.
+// Formats 1 to 4 wrote every setting they knew: a flag per boolean, then each value, in these orders.
+// Formats 1 to 3 held seven flags in a byte whose top bit marked a growth cover appended last.
+// Format 4 took the flags as an integer, added Party height (128) and Combine tiles (256, since retired), and made growth cover an ordinary value.
 // Format 3 added the fallback section; format 2 and 3 links from before 2026-10-23 may select different blocks.
+const FLAG_KEYS = [
+  "proPaletteSeed", "mixSteps", "buildAtWorldMinY", "crubTech", "westEastSlopeEnabled", "suppressCenterOut", "keepSuppressExtras", "partyMinHeight",
+] as const;
+const VALUE_KEYS = [
+  "supportFiller", "growthCover", "shadeFiller", "crubTechShadeBreakableFillerBlock", "crubTechShadePushableFillerBlock",
+  "suppress2LayerLateFillerBlock", "dominateVoidFillerBlock", "recessiveVoidFillerBlock", "supportMode", "buildMode",
+  "suppressStepDirection", "vsFillerLoadSpotDirection", "suppress2LayerLatePairsGap", "layerGap",
+  "lightWaterDrop", "flatWaterDrop", "darkWaterDrop", "westEastSlopeRun", "westEastSlopeRise",
+] as const;
+
 // Callers:
 // - src/lib/codecPreset.ts
 export function readLegacyPresetTail(reader: PresetReader, head: PresetHead, format: number) {
-  if (format < 1 || format > 3) return null;
-  const flags = reader.byte();
-  const settings = readSettings(reader, head, flags & 0x7f, "growthCover");
-  const blockFallbacks = format === 3 ? readBlockFallbacks(reader, head) : {};
-  settings.growthCover = flags & 0x80 ? block.read(reader, head.catalog) : "tripwire";
+  if (format < 1 || format > 4) return null;
+  const flags = format === 4 ? reader.uint() : reader.byte();
+  if (flags >= 512) return null;
+  const settings: Partial<SharedSettings> = {};
+  FLAG_KEYS.forEach((key, bit) => settings[key] = (format === 4 || bit < 7) && !!(flags >> bit & 1));
+  for (const key of VALUE_KEYS) if (format === 4 || key !== "growthCover") readSetting(reader, settings, key, head.catalog);
+  const blockFallbacks = format >= 3 ? readBlockFallbacks(reader, head) : {};
+  if (format < 4) settings.growthCover = flags & 0x80 ? block.read(reader, head.catalog) : "tripwire";
   return blockFallbacks && { settings, blockFallbacks };
 }
 

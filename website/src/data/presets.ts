@@ -276,6 +276,7 @@ const BUILTIN_BUILDERS: Record<string, () => BlockPreset> = {
 
 // Callers:
 // - src/Index.tsx
+// - src/lib/codecPreset.ts
 export function arePresetBlocksEqual(
   left: Record<number, string>,
   right: Record<number, string>,

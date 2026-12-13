@@ -170,7 +170,7 @@ import {
   type LocalePreference,
 } from "@/lib/messages";
 import { PaletteNoticeKind, type PaletteNotice } from "@/types/paletteNotice";
-import { decodeFullPreset, encodeFullPreset, loadPresets } from "@/lib/codecPreset";
+import { decodeFullPreset, encodeFullPreset, loadPresets, type SharedSettings } from "@/lib/codecPreset";
 import { buildInputColorPalette, compareInputColorPalettes, presetCoversAllColors } from "@/lib/colorGridParsingCore";
 import { getColorGridCacheKey } from "@/utils/colorGridKey";
 import { measureToolbarWidths } from "@/utils/toolbarLayout";
@@ -2251,50 +2251,46 @@ const Index = () => {
           setActiveIdx(prev.length);
           return [...prev, imported];
         });
-        if (decodedPreset.supportFiller !== undefined) setSupportFillerBlock(decodedPreset.supportFiller);
-        if (decodedPreset.growthCover !== undefined) setGrowthCoverBlock(decodedPreset.growthCover);
-        if (decodedPreset.shadeFiller !== undefined) setShadeFillerBlock(decodedPreset.shadeFiller);
-        if (decodedPreset.crubTechShadeBreakableFillerBlock !== undefined) {
-          setCrubTechShadeBreakableFillerBlock(decodedPreset.crubTechShadeBreakableFillerBlock);
-        }
-        if (decodedPreset.crubTechShadePushableFillerBlock !== undefined) {
-          setCrubTechShadePushableFillerBlock(decodedPreset.crubTechShadePushableFillerBlock);
-        }
-        if (decodedPreset.supportMode !== undefined) setSupportMode(decodedPreset.supportMode);
-        if (decodedPreset.buildMode) {
-          setSharedBuildMode(decodedPreset.buildMode);
-          setBuildMode(decodedPreset.buildMode);
-        }
         setCustomColors(decodedPreset.customColors ?? []);
         setSelectedBlocksCustom(decodedPreset.selectedBlocksCustom ?? {});
-        if (decodedPreset.suppress2LayerLateFillerBlock !== undefined) {
-          setSuppress2LayerLateFillerBlock(decodedPreset.suppress2LayerLateFillerBlock);
-        }
-        if (decodedPreset.suppress2LayerLatePairsGap !== undefined) {
-          setSuppress2LayerLatePairsGap(decodedPreset.suppress2LayerLatePairsGap);
-        }
-        if (decodedPreset.proPaletteSeed !== undefined) setProPaletteSeed(decodedPreset.proPaletteSeed);
-        if (decodedPreset.mixSteps !== undefined) setMixSteps(decodedPreset.mixSteps);
-        if (decodedPreset.keepSuppressExtras !== undefined) setKeepSuppressExtras(decodedPreset.keepSuppressExtras);
-        if (decodedPreset.suppressCenterOut !== undefined) setSuppressCenterOut(decodedPreset.suppressCenterOut);
-        if (decodedPreset.buildAtWorldMinY !== undefined) setBuildAtWorldMinY(decodedPreset.buildAtWorldMinY);
-        if (decodedPreset.crubTech !== undefined) setCrubTech(decodedPreset.crubTech);
-        if (decodedPreset.suppressStepDirection !== undefined && isSuppressStepDirection(decodedPreset.suppressStepDirection)) {
-          setSuppressDirection(decodedPreset.suppressStepDirection);
-        }
-        if (decodedPreset.dominateVoidFillerBlock !== undefined) setDominateVoidFillerBlock(decodedPreset.dominateVoidFillerBlock);
-        if (decodedPreset.recessiveVoidFillerBlock !== undefined) setRecessiveVoidFillerBlock(decodedPreset.recessiveVoidFillerBlock);
-        if (decodedPreset.layerGap !== undefined) setLayerGap(decodedPreset.layerGap);
-        if (decodedPreset.vsFillerLoadSpotDirection !== undefined) setVsFillerLoadSpotDirection(decodedPreset.vsFillerLoadSpotDirection);
-        if (decodedPreset.lightWaterDrop !== undefined) setLightWaterDrop(decodedPreset.lightWaterDrop);
-        if (decodedPreset.flatWaterDrop !== undefined) setFlatWaterDrop(decodedPreset.flatWaterDrop);
-        if (decodedPreset.darkWaterDrop !== undefined) setDarkWaterDrop(decodedPreset.darkWaterDrop);
-        if (decodedPreset.minecraftVersion !== undefined) setMinecraftVersion(decodedPreset.minecraftVersion);
-        if (decodedPreset.westEastSlopeEnabled !== undefined) setWestEastSlopeEnabled(decodedPreset.westEastSlopeEnabled);
-        if (decodedPreset.westEastSlopeRun !== undefined) setWestEastSlopeRun(decodedPreset.westEastSlopeRun);
-        if (decodedPreset.westEastSlopeRise !== undefined) setWestEastSlopeRise(decodedPreset.westEastSlopeRise);
-        if (decodedPreset.partyMinHeight !== undefined) setPartyMinHeight(decodedPreset.partyMinHeight);
-        if (decodedPreset.joinTiles !== undefined) setJoinTiles(decodedPreset.joinTiles);
+        // A link sets the settings it carries, here in link-format order; the rest keep their stored values.
+        const apply = <K extends keyof SharedSettings>(key: K, set: (value: SharedSettings[K]) => void) => {
+          const value = decodedPreset[key];
+          if (value !== undefined) set(value as SharedSettings[K]);
+        };
+        apply("supportFiller", setSupportFillerBlock);
+        apply("growthCover", setGrowthCoverBlock);
+        apply("shadeFiller", setShadeFillerBlock);
+        apply("crubTechShadeBreakableFillerBlock", setCrubTechShadeBreakableFillerBlock);
+        apply("crubTechShadePushableFillerBlock", setCrubTechShadePushableFillerBlock);
+        apply("suppress2LayerLateFillerBlock", setSuppress2LayerLateFillerBlock);
+        apply("dominateVoidFillerBlock", setDominateVoidFillerBlock);
+        apply("recessiveVoidFillerBlock", setRecessiveVoidFillerBlock);
+        apply("buildMode", mode => {
+          setSharedBuildMode(mode);
+          setBuildMode(mode);
+        });
+        apply("supportMode", setSupportMode);
+        apply("suppressStepDirection", setSuppressDirection);
+        apply("suppressCenterOut", setSuppressCenterOut);
+        apply("vsFillerLoadSpotDirection", setVsFillerLoadSpotDirection);
+        apply("partyMinHeight", setPartyMinHeight);
+        apply("proPaletteSeed", setProPaletteSeed);
+        apply("layerGap", setLayerGap);
+        apply("suppress2LayerLatePairsGap", setSuppress2LayerLatePairsGap);
+        apply("crubTech", setCrubTech);
+        apply("mixSteps", setMixSteps);
+        apply("keepSuppressExtras", setKeepSuppressExtras);
+        apply("lightWaterDrop", setLightWaterDrop);
+        apply("flatWaterDrop", setFlatWaterDrop);
+        apply("darkWaterDrop", setDarkWaterDrop);
+        apply("buildAtWorldMinY", setBuildAtWorldMinY);
+        apply("applySupportFloorYs", setApplySupportFloorYs);
+        apply("belowPlatformWater", setBelowPlatformWater);
+        apply("westEastSlopeEnabled", setWestEastSlopeEnabled);
+        apply("westEastSlopeRun", setWestEastSlopeRun);
+        apply("westEastSlopeRise", setWestEastSlopeRise);
+        apply("minecraftVersion", setMinecraftVersion);
       }
 
       if (decodedColorGrid) {
@@ -2556,93 +2552,62 @@ const Index = () => {
     alert(copiedAlert);
   }, []);
 
-  // Every link carries the preset and settings, so that it builds the same schematic for whoever opens it.
-  const buildShareUrl = useCallback(async (includeImage: boolean) => {
+  // The preset link carries what a preset is built from: its blocks and the fillers.
+  // The image link also carries each setting that shapes this image's build, and none that does not apply to it.
+  const buildShareUrl = async (includeImage: boolean) => {
+    const withImage = includeImage && !!imageColorGrid && imageValid;
+    const shown = fillerUiVisibilityState;
+    const waterDrop = (shade: Shade) => !crubTechControlsActive2LayerSettings && visibleWaterLevelControls.some(control => control.shade === shade);
+    const slope = !!exportOptions.westEastSlope;
+    // Each setting with whether it applies to the image, in link-format order.
+    const fillerSettings: { [K in keyof SharedSettings]?: [SharedSettings[K], boolean] } = {
+      supportFiller: [supportFillerBlock, shown.showSupportFillerInput],
+      growthCover: [growthCoverBlock, shown.growthCover],
+      shadeFiller: [shadeFillerBlock, shown.showShadeFillerInput],
+      crubTechShadeBreakableFillerBlock: [crubTechShadeBreakableFillerBlock, shown.showShadeBreakableFillerInput],
+      crubTechShadePushableFillerBlock: [crubTechShadePushableFillerBlock, shown.showShadePushableFillerInput],
+      suppress2LayerLateFillerBlock: [suppress2LayerLateFillerBlock, shown.showLateFillerInput],
+      dominateVoidFillerBlock: [dominateVoidFillerBlock, shown.showDominateVoidFillerInput],
+      recessiveVoidFillerBlock: [recessiveVoidFillerBlock, shown.showRecessiveVoidFillerInput],
+    };
+    const buildSettings: typeof fillerSettings = {
+      buildMode: [effectiveBuildMode, true],
+      supportMode: [supportMode, showSupportModeSelector],
+      suppressStepDirection: [suppressStepDirection, showSuppressDirectionControl && !directionControlUsesVsFillers],
+      suppressCenterOut: [suppressCenterOut, buildModeSupportsCenterOut(effectiveBuildMode, crubTech)],
+      vsFillerLoadSpotDirection: [vsFillerLoadSpotDirection, showSuppressDirectionControl && directionControlUsesVsFillers],
+      partyMinHeight: [partyMinHeight, effectiveBuildMode === BuildMode.StaircaseParty],
+      proPaletteSeed: [proPaletteSeed, buildModeUsesPaletteSeed(effectiveBuildMode)],
+      layerGap: [layerGap, buildModeUsesLayerGap(effectiveBuildMode) && !crubTechControlsActive2LayerSettings],
+      suppress2LayerLatePairsGap: [suppress2LayerLatePairsGap, showLatePairsGapControl && !crubTechControlsLatePairsGap],
+      crubTech: [crubTech, showCrubTechControl],
+      mixSteps: [mixSteps, showMixStepsToggle && !lockFlatBuildMode],
+      keepSuppressExtras: [keepSuppressExtras, isSuppressStepsBuildMode(effectiveBuildMode)],
+      lightWaterDrop: [lightWaterDrop, waterDrop(Shade.Light)],
+      flatWaterDrop: [flatWaterDrop, waterDrop(Shade.Flat)],
+      darkWaterDrop: [darkWaterDrop, waterDrop(Shade.Dark)],
+      buildAtWorldMinY: [buildAtWorldMinY, showBuildAtWorldMinYToggle],
+      applySupportFloorYs: [applySupportFloorYs, showSupportModeSelector && effectiveSupportMode !== SupportMode.None && !supportFloorLocked],
+      belowPlatformWater: [belowPlatformWater, imageHasWater && !crubTechControlsActive2LayerSettings],
+      // A link opens with the slope off, so only a slope that is on needs sending.
+      westEastSlopeEnabled: [true, slope],
+      westEastSlopeRun: [westEastSlopeRun, slope],
+      westEastSlopeRise: [westEastSlopeRise, slope],
+    };
+    const settings = Object.fromEntries(Object.entries({ ...fillerSettings, ...(withImage ? buildSettings : {}) })
+      .filter(([, [, applies]]) => !withImage || applies).map(([key, [value]]) => [key, value])) as Partial<SharedSettings>;
     const params = new URLSearchParams();
-    params.set(
-      "preset",
-      await encodeFullPreset({
-        blockPreset: preset,
-        supportFiller: supportFillerBlock,
-        growthCover: growthCoverBlock,
-        shadeFiller: shadeFillerBlock,
-        supportMode,
-        buildMode: effectiveBuildMode,
-        customColors,
-        selectedBlocksCustom,
-        suppress2LayerLateFillerBlock,
-        suppress2LayerLatePairsGap,
-        proPaletteSeed,
-        mixSteps,
-        keepSuppressExtras,
-        buildAtWorldMinY,
-        crubTech,
-        suppressStepDirection,
-        suppressCenterOut,
-        crubTechShadeBreakableFillerBlock,
-        crubTechShadePushableFillerBlock,
-        dominateVoidFillerBlock,
-        recessiveVoidFillerBlock,
-        layerGap,
-        vsFillerLoadSpotDirection,
-        lightWaterDrop,
-        flatWaterDrop,
-        darkWaterDrop,
-        minecraftVersion,
-        westEastSlopeEnabled,
-        westEastSlopeRun,
-        westEastSlopeRise,
-        partyMinHeight,
-        joinTiles,
-      }),
-    );
-    if (includeImage && imageColorGrid && imageValid) {
-      params.set("image", await encodeColorGrid(imageColorGrid));
-    }
+    params.set("preset", await encodeFullPreset({ blockPreset: preset, customColors, selectedBlocksCustom, minecraftVersion, ...settings }));
+    if (withImage) params.set("image", await encodeColorGrid(imageColorGrid));
     return `${location.origin}${location.pathname}?${params}`;
-  }, [
-    preset,
-    supportFillerBlock,
-    growthCoverBlock,
-    shadeFillerBlock,
-    supportMode,
-    effectiveBuildMode,
-    customColors,
-    selectedBlocksCustom,
-    suppress2LayerLateFillerBlock,
-    suppress2LayerLatePairsGap,
-    proPaletteSeed,
-    mixSteps,
-    keepSuppressExtras,
-    buildAtWorldMinY,
-    crubTech,
-    suppressStepDirection,
-    suppressCenterOut,
-    crubTechShadeBreakableFillerBlock,
-    crubTechShadePushableFillerBlock,
-    dominateVoidFillerBlock,
-    recessiveVoidFillerBlock,
-    layerGap,
-    vsFillerLoadSpotDirection,
-    lightWaterDrop,
-    flatWaterDrop,
-    darkWaterDrop,
-    minecraftVersion,
-    westEastSlopeEnabled,
-    westEastSlopeRun,
-    westEastSlopeRise,
-    partyMinHeight,
-    joinTiles,
-    imageColorGrid,
-    imageValid,
-  ]);
+  };
 
-  const copyImageShareUrl = useCallback(async () => {
+  const copyImageShareUrl = async () => {
     const url = await buildShareUrl(true);
     await copyUrlToClipboard(url, messages.upload.copiedImageUrlAlert);
-  }, [buildShareUrl, copyUrlToClipboard]);
+  };
 
-  const sharePreset = useCallback(async () => {
+  const sharePreset = async () => {
     if (presetDirty) {
       // The unsaved preset is only kept once it has a name.
       if (currentPresetIsUnsavedAuto) createPreset();
@@ -2651,7 +2616,7 @@ const Index = () => {
     }
     const url = await buildShareUrl(false);
     await copyUrlToClipboard(url, messages.presets.copiedUrlAlert);
-  }, [presetDirty, currentPresetIsUnsavedAuto, createPreset, markSavedImmediate, buildShareUrl, copyUrlToClipboard]);
+  };
 
   const clearImage = () => {
     setAutoPickSupports(false);
