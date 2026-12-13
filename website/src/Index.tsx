@@ -783,7 +783,8 @@ const Index = () => {
       if (event.target instanceof HTMLElement && event.target === document.activeElement && event.target.closest(
         "textarea, [contenteditable], input:not([type=checkbox], [type=radio], [type=range], [type=button], [type=submit], [type=reset], [type=color], [type=file])",
       )) return;
-      if (event.target instanceof HTMLElement && event.target.closest("[role=dialog], dialog")) return;
+      // An open dialog closes itself; so does an open in-page dropdown, whose options take the key.
+      if (event.target instanceof HTMLElement && event.target.closest("[role=dialog], dialog, option")) return;
       setShowSecretsDialog(true);
     };
     window.addEventListener("keydown", openSecrets);
