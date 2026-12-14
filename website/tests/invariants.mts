@@ -1986,7 +1986,7 @@ function assertTwoLayerMapPixels(): void {
     }
     return { direction, centerOut, phases, lastUpdate };
   }));
-  for (const water of ["none", "above", "below"]) for (const sparse of [false, true]) for (const gap of [2, 5]) {
+  for (const water of ["none", "above", "below"]) for (const sparse of [false, true]) for (const [gap, lateGap] of [[2, 2], [5, 3]]) {
     let seed = 987654321;
     const next = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) >>> 8;
     const grid: ColorGrid = Array.from({ length: MAP_SIZE }, () => Array.from({ length: MAP_SIZE }, () => {
@@ -1996,7 +1996,7 @@ function assertTwoLayerMapPixels(): void {
     const drops: WaterDrops | undefined = water === "below" ? [24, 14, 7] : undefined;
     const needsLate = requiresTwoLayerLateShading(grid, drops);
     for (const mode of [BuildMode.Suppress2Layer, BuildMode.Suppress2LayerLateFillers, BuildMode.Suppress2LayerLatePairs]) {
-      const lateY = gap + 2;
+      const lateY = gap + lateGap;
       const shape = generateShapeMap(grid, undefined, water !== "none", sparse, needsLate, {
         layerGap: gap, selectedMode: mode, selectedStepDirection: SuppressStepDirection.EastToWest, suppress2LayerLatePairY: lateY,
         waterSetting: drops ? { kind: "below-platform", drops } : undefined,
@@ -2007,6 +2007,9 @@ function assertTwoLayerMapPixels(): void {
         if (Array.isArray(cell) && !cell.some(role => role.startsWith("shade_"))) continue;
         const [x, y, z] = parseShapeCoordKey(coord);
         const id = Array.isArray(cell) ? -1 : cell.id;
+        if (id !== WATER_BASE_INDEX && shape.parts[0].supportFloorYs.has(y)) {
+          throw new Error(`Color or shader on an assumed floor: ${mode}, (${x}, ${y}, ${z})`);
+        }
         const late = Array.isArray(cell) && cell.includes(FillerRole.ShadeSuppressLate) || mode === BuildMode.Suppress2LayerLatePairs && y === lateY && id !== WATER_BASE_INDEX;
         const key = x * (MAP_SIZE + 1) + z + 1;
         const column = columns.get(key) ?? [];
@@ -2533,7 +2536,7 @@ async function assertEnvironmentalSupport(): Promise<void> {
   for (const support of Object.values(SupportMode)) {
     const spacing = getTwoLayerSpacing(support, 2, 63, false, environmentalPalette.minimumLayerGap);
     assert.equal(spacing.layerGap, 3);
-    assert.equal(spacing.latePairsGap, 61);
+    assert.equal(spacing.latePairsGap, 63);
   }
   assert.equal(environmentalPalette.roles[14], FillerRole.GrowthCover);
   assert.equal(environmentalPalette.roles[26], FillerRole.GrowthCover);

@@ -190,7 +190,7 @@ export const enCatalog = {
       [BuildMode.Suppress2LayerLateFillers]:
         "Suppress-phase placements use a custom 'late filler' block (on the lower layer), and should be skipped during initial build-phase.\n\nSteps:\n1) Build all 'non-late' blocks\n2) Update the full map\n3) Remove the upper layer, 1-2 columns at a time\n4) For each removed column, add in any late-blocks\n5) Carefully update *just* the dominate pixels for the target column(s)\n6) Repeat for the whole map\n\nLayer gap controls vertical spacing between lower and upper suppress layers.",
       [BuildMode.Suppress2LayerLatePairs]:
-        "Suppress-phase placements use a custom 'late filler' block (at the highest Y-layer), and should be skipped during initial build-phase.\n\nSteps:\n1) Build all 'non-late' blocks\n2) Update the full map\n3) Remove the upper layer, 1-2 columns at a time\n4) For each removed column, add in any late-blocks\n5) Carefully update *just* the dominate pixels for the target column(s)\n6) Repeat for the whole map\n\nLayer gap controls vertical spacing between lower and upper suppress layers.",
+        "Add late pairs at the highest Y level during suppression. With a gap of 1, also build any blocks at that height needed to shade the upper layer before the first map update.\n\nSteps:\n1) Build all 'non-late' blocks\n2) Update the full map\n3) Remove the upper layer, 1-2 columns at a time\n4) For each removed column, add in any late-blocks\n5) Carefully update *just* the dominant pixels for the target column(s)\n6) Repeat for the whole map\n\nLayer gap controls vertical spacing between lower and upper suppress layers.",
     } as const satisfies Record<BuildMode, string>,
     selectedFallbackTooltip: "Selected shading method.",
   },

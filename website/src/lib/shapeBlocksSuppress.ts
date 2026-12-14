@@ -360,8 +360,11 @@ export function buildSuppressDualLayerBlocks(
     occupied.add(coord);
   }
 
-  const supportFloorYs = new Set<number>([lowerY - 1, upperY - 1]);
-  if (buildMode === BuildMode.Suppress2LayerLatePairs) supportFloorYs.add(lateY - 1);
+  // Each layer uses its base row and the row above for shading.
+  // Closer offsets leave no separate glass floor, so those placements need ordinary support checks.
+  const supportFloorYs = new Set<number>([lowerY - 1]);
+  if (upperY - lowerY >= 3) supportFloorYs.add(upperY - 1);
+  if (buildMode === BuildMode.Suppress2LayerLatePairs && lateY - upperY >= 3) supportFloorYs.add(lateY - 1);
 
   return { blocks, loweredWaterBlocks, supportFloorYs };
 }

@@ -266,6 +266,18 @@ for (const mode of [BuildMode.Suppress2LayerLateFillers, BuildMode.Suppress2Laye
   assert.equal(new Set(result.files.map(file => file.name)).size, 3);
   assert(result.files.every(file => file.name.startsWith("tile") && file.name.endsWith(".nbt")));
 }
+// One pressure plate on each layer. Only the late pair can lack an assumed floor.
+const plates = tile((x, z) => z === 1 && x < 3 ? (x === 2 ? 46 : 45) : 0);
+for (const latePairsGap of [1, 2, 3]) {
+  const options: GenerationOptions = { mode: "suppress_2layer_late_pairs", assumeSupportFloor: true, latePairsGap, shadeBlock: "stone", supportBlock: "dirt" };
+  const input = { colors: plates, blocks: { 11: "stone_pressure_plate" }, options };
+  const bare = await generateTile(input);
+  assert.equal(bare.warnings.some(w => w.code === "PLACEMENT_SUPPORT_MODE"), latePairsGap < 3);
+  const supported = await generateTile({ ...input, options: { ...options, support: "fragile" } });
+  assert(!supported.warnings.some(w => w.code === "PLACEMENT_SUPPORT_MODE"));
+  assert.equal(supported.effectiveOptions.latePairsGap, latePairsGap);
+  assert.equal(unpack(supported.files[0].data).includes(Buffer.from("minecraft:dirt")), latePairsGap < 3);
+}
 const crubWater = await generateTile(request(water, { mode: "suppress_2layer", crubTech: true, layerSplit: true }));
 assert.equal(crubWater.files.length, 3);
 for (const maxBlockLift of [0, 1, 2, 10]) {
