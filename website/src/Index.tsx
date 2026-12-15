@@ -887,13 +887,15 @@ const Index = () => {
   const [creditsFloatGapPx, setCreditsFloatGapPx] = useState(0);
   const creditsFloatGapRef = useRef(0);
 
-  // Dynamic favicon: outlined version when an image is loaded
+  // Favicon: an empty map, filled once an image is loaded; 26.3 retextured maps.
+  const hasMapTextures = MINECRAFT_VERSIONS[minecraftVersion].dataVersion >= MINECRAFT_VERSIONS["26.3"].dataVersion;
   useEffect(() => {
     const link = document.querySelector("link[rel='icon']") as HTMLLinkElement | null;
     if (!link) return;
     const base = import.meta.env.BASE_URL || "/";
-    link.href = `${base}${imageData ? "favicon-active.png" : "favicon.png"}`;
-  }, [imageData]);
+    const icons = hasMapTextures ? ["favicon-map.png", "favicon-filled-map.png"] : ["favicon.png", "favicon-active.png"];
+    link.href = base + icons[imageData ? 1 : 0];
+  }, [imageData, hasMapTextures]);
   useEffect(() => observeTheme(setIsDark), []);
 
   const preset = presets[activeIdx] || getBuiltinPreset(DEFAULT_ACTIVE_PRESET_NAME)!;
