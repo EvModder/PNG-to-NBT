@@ -884,7 +884,6 @@ const Index = () => {
   const [colorTableMinWidthPx, setColorTableMinWidthPx] = useState(0);
   const [colorTableLayout, setColorTableLayout] = useState<ColorTableLayout>(INITIAL_COLOR_TABLE_LAYOUT);
   const [isStackedLayout, setIsStackedLayout] = useState(false);
-  const [creditsFloatGapPx, setCreditsFloatGapPx] = useState(0);
   const creditsFloatGapRef = useRef(0);
 
   // Favicon: an empty map, filled once an image is loaded; 26.3 retextured maps.
@@ -3715,17 +3714,16 @@ const Index = () => {
   }, []);
 
   const recalcCreditsFloatGap = useCallback(() => {
+    const creditsEl = creditsRef.current;
+    if (!creditsEl) return;
     // Keep simple flow order for stacked/mobile layouts.
     if (isStackedLayout) {
-      if (creditsFloatGapRef.current !== 0) {
-        creditsFloatGapRef.current = 0;
-        setCreditsFloatGapPx(0);
-      }
+      creditsFloatGapRef.current = 0;
+      creditsEl.style.transform = "";
       return;
     }
     const leftCol = leftColumnRef.current;
-    const creditsEl = creditsRef.current;
-    if (!leftCol || !creditsEl) return;
+    if (!leftCol) return;
 
     const currentGap = creditsFloatGapRef.current;
     const leftBottom = leftCol.getBoundingClientRect().bottom;
@@ -3734,13 +3732,12 @@ const Index = () => {
     const targetBottomRaw = Math.min(viewportBottom - PAGE_CONTENT_PADDING_PX, leftBottom);
     // Keep credits visible on-screen even after scrolling past the left-column bottom.
     const targetBottom = Math.max(creditsRect.height, targetBottomRaw);
-    // Read the rendered offset; currentGap may be awaiting a React commit.
-    const naturalTop = creditsRect.top - new DOMMatrixReadOnly(getComputedStyle(creditsEl).transform).m42;
+    const naturalTop = creditsRect.top - currentGap;
     const desiredTop = targetBottom - creditsRect.height;
     const nextGap = Math.max(0, Math.round(desiredTop - naturalTop));
     if (Math.abs(nextGap - currentGap) > 1) {
       creditsFloatGapRef.current = nextGap;
-      setCreditsFloatGapPx(nextGap);
+      creditsEl.style.transform = nextGap ? `translateY(${nextGap}px)` : "";
     }
   }, [isStackedLayout]);
 
@@ -4177,11 +4174,7 @@ const Index = () => {
             />
           </div>
 
-          <PanelCredits
-            creditsRef={creditsRef}
-            isStackedLayout={isStackedLayout}
-            creditsFloatGapPx={creditsFloatGapPx}
-          />
+          <PanelCredits creditsRef={creditsRef} isStackedLayout={isStackedLayout} />
         </div>
       </div>
       {pendingBlockSelection?.preset === preset && pendingBlockSelection.version === minecraftVersion && (

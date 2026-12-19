@@ -12,7 +12,6 @@ import { ACCENT_SMALL_LABEL_TEXT_CLASS } from "@/data/uiClasses";
 type PanelCreditsProps = {
   creditsRef: RefObject<HTMLDivElement | null>;
   isStackedLayout: boolean;
-  creditsFloatGapPx: number;
 };
 
 function OpenAiCreditIcon() {
@@ -33,7 +32,6 @@ function OpenAiCreditIcon() {
 export function PanelCredits({
   creditsRef,
   isStackedLayout,
-  creditsFloatGapPx,
 }: PanelCreditsProps) {
   const [evModderRolePrefix, evModderRoleSuffix] = messages.credits.evModderRoleParts();
   const [rebaneRolePrefix, rebaneRoleSuffix] = messages.credits.rebaneRoleParts();
@@ -42,7 +40,6 @@ export function PanelCredits({
     <div
       ref={creditsRef}
       className={`${isStackedLayout ? "order-4" : ""} text-[11px] text-muted-foreground text-left space-y-0.5 px-1 pt-4`}
-      style={creditsFloatGapPx > 0 ? { transform: `translateY(${creditsFloatGapPx}px)` } : undefined}
     >
       <h3 className={`${ACCENT_SMALL_LABEL_TEXT_CLASS} mb-1`}>{messages.credits.title}</h3>
       <p>
