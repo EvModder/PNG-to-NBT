@@ -18,7 +18,7 @@ export class ByteWriter {
 
   get length(): number { return this.offset; }
 
-  private reserve(size: number): void {
+  reserve(size: number): void {
     if (this.offset + size <= this.data.length) return;
     const data = new Uint8Array(Math.max(this.offset + size, this.data.length * 2));
     data.set(this.data.subarray(0, this.offset));

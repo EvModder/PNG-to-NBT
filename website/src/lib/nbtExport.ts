@@ -75,13 +75,6 @@ const CRUBTECH_WATERLOGGED_GLASS_PANE_BLOCK_NAME = "minecraft:glass_pane[east=tr
 const CRUBTECH_CATCHER_CHAIN_BLOCK_NAME = "minecraft:iron_chain[axis=z]";
 const CRUBTECH_FALLING_WATER_BLOCK_NAME = "minecraft:water[level=8]";
 
-interface PaletteIndexedBlock {
-  x: number;
-  y: number;
-  z: number;
-  state: number;
-}
-
 interface PaletteSourceBlock {
   x: number;
   y: number;
@@ -155,7 +148,7 @@ function buildStructurePaletteStateEntries(
   blocks: readonly PaletteSourceBlock[],
   collapseDuplicatePaletteStates: boolean,
   dataVersion: number,
-): { paletteBlockIds: string[]; stateBlocks: PaletteIndexedBlock[] } {
+) {
   const paletteBlockIds: string[] = [];
   const blockIndexesByRole: Record<ExportPaletteRole, number[]> = {
     visible: [],
@@ -164,7 +157,7 @@ function buildStructurePaletteStateEntries(
     vs_filler: [],
     support: [],
   };
-  const stateByBlockIndex = new Array<number>(blocks.length);
+  const stateByBlockIndex = new Uint32Array(blocks.length);
   const sharedPaletteIndexByBlockName = collapseDuplicatePaletteStates ? new Map<string, number>() : null;
 
   let tripwires: Map<string, PaletteSourceBlock> | undefined;
@@ -194,15 +187,7 @@ function buildStructurePaletteStateEntries(
     }
   }
 
-  return {
-    paletteBlockIds,
-    stateBlocks: blocks.map((block, index) => ({
-      x: block.x,
-      y: block.y,
-      z: block.z,
-      state: stateByBlockIndex[index]!,
-    })),
-  };
+  return { paletteBlockIds, stateByBlockIndex };
 }
 
 interface NbtExportEntry {
@@ -324,7 +309,7 @@ function materializePart(part: ShapePart, options: ExportOptions, supportFloorYs
     resolved.push({ x, y, z, blockName: filler.blockName, paletteRole: getExportPaletteRoleForFiller(filler.role) });
   }
 
-  return resolved.toSorted(comparePaletteSourceBlocks);
+  return resolved.sort(comparePaletteSourceBlocks);
 }
 
 const SCAFFOLDING = "minecraft:scaffolding";
@@ -542,12 +527,12 @@ async function writeExportBlocksToNbt(
 ): Promise<Uint8Array> {
   const { sizeX, sizeY, sizeZ } = normalizeAndMeasure(blocks, options);
   const dataVersion = MINECRAFT_VERSIONS[options.minecraftVersion ?? DEFAULT_MINECRAFT_VERSION].dataVersion;
-  const { paletteBlockIds, stateBlocks } = buildStructurePaletteStateEntries(
+  const { paletteBlockIds, stateByBlockIndex } = buildStructurePaletteStateEntries(
     blocks,
     options.collapseDuplicatePaletteStates !== false,
     dataVersion,
   );
-  return gzipCompress(writeStructureNbt(stateBlocks, paletteBlockIds, sizeX, sizeY, sizeZ, dataVersion, DEFAULT_NBT_AUTHOR));
+  return gzipCompress(writeStructureNbt(blocks, stateByBlockIndex, paletteBlockIds, sizeX, sizeY, sizeZ, dataVersion, DEFAULT_NBT_AUTHOR));
 }
 
 async function buildSplitEntries(

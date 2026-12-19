@@ -63,7 +63,8 @@ function parseBlockId(id: string): { name: string; props: Record<string, string>
 // Callers:
 // - src/lib/nbtExport.ts
 export function writeStructureNbt(
-  blocks: readonly { x: number; y: number; z: number; state: number }[],
+  blocks: readonly { x: number; y: number; z: number }[],
+  stateByBlockIndex: Uint32Array,
   paletteBlockIds: readonly string[],
   sizeX: number,
   sizeY: number,
@@ -101,12 +102,15 @@ export function writeStructureNbt(
   }
 
   w.beginList("blocks", TAG.Compound, blocks.length);
-  for (const b of blocks) {
+  // Each pos/state compound takes 36 bytes, followed by the empty entities list and root end tag.
+  w.reserve(blocks.length * 36 + 17);
+  for (let i = 0; i < blocks.length; ++i) {
+    const b = blocks[i];
     w.beginList("pos", TAG.Int, 3);
     w.writeInt(b.x);
     w.writeInt(b.y);
     w.writeInt(b.z);
-    w.intTag("state", b.state);
+    w.intTag("state", stateByBlockIndex[i]);
     w.endCompound();
   }
 
