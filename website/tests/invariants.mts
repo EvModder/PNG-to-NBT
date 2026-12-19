@@ -2354,13 +2354,16 @@ function assertWorldMinYRegroupingIsListed(): void {
   const shades = { D: Shade.Dark, F: Shade.Flat, L: Shade.Light } as Record<string, Shade>;
   const generate = (rows: string, options: { selectedMode?: BuildMode; buildAtWorldMinY?: boolean } = {}) => {
     const grid: ColorGrid = Array.from({ length: MAP_SIZE }, () => Array(MAP_SIZE).fill(TRANSPARENT_COLOR));
-    rows.split(" ").forEach((row, z) => [...row].forEach((pixel, x) => { if (pixel !== ".") grid[x][z] = { id: 11, isCustom: false, shade: shades[pixel] }; }));
-    return generateShapeMap(grid, undefined, false, true, false, { layerGap: 0, selectedStepDirection: SuppressStepDirection.EastToWest,
+    // Lowercase shades are water, whose convenience fillers can shift the rows after grouping.
+    rows.split(" ").forEach((row, z) => [...row].forEach((pixel, x) => {
+      if (pixel !== ".") grid[x][z] = { id: shades[pixel] === undefined ? WATER_BASE_INDEX : 11, isCustom: false, shade: shades[pixel.toUpperCase()] };
+    }));
+    return generateShapeMap(grid, undefined, /[dfl]/.test(rows), true, false, { layerGap: 0, selectedStepDirection: SuppressStepDirection.EastToWest,
       collapseStaircaseModes: !options.selectedMode, ...options });
   };
   const cells = (shape?: GeneratedShape) => JSON.stringify([...shape!.parts[0].cells].sort(([a], [b]) => a - b));
   const built = (rows: string, mode: BuildMode, buildAtWorldMinY: boolean) => cells(generate(rows, { selectedMode: mode, buildAtWorldMinY })[mode]);
-  for (const [rows, regroups] of [["DL FD .. LF", true], ["FL F. FL LD", false]] as const) {
+  for (const [rows, regroups] of [["DL FD .. LF", true], ["FL F. FL LD", false], ["L. FD d..F dD f. Ld DL D. FD", true]] as const) {
     assert.equal(built(rows, BuildMode.StaircaseGroup, false), built(rows, BuildMode.StaircaseValley, false), `${rows}: the same blocks above the world's lowest Y`);
     assert.equal(built(rows, BuildMode.StaircaseGroup, true) !== built(rows, BuildMode.StaircaseValley, true), regroups, `${rows}: regrouping at the world's lowest Y`);
     assert.equal(!!generate(rows)[BuildMode.StaircaseGroup], regroups, `${rows}: Group is listed only where it can build differently`);

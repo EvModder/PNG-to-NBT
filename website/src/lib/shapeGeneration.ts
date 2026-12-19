@@ -892,10 +892,8 @@ function getCachedStaircaseParts(
       getCachedStaircaseVariantBlocks(colorGrid, cache, mode, paletteSeed, waterDrops, topAlignedWater, partyMinHeight, raise);
     const groupRaises = usesWorldMinY && buildMode === BuildMode.StaircaseGroup && !!planWorldMinY(getVariant(BuildMode.StaircaseValley))?.raised.size;
     let blocks = cloneShapeBlocks(getVariant(sourceBuildMode, groupRaises && buildAtWorldMinY));
-    const waterConvenienceFillerCandidates =
-      belowPlatformWater || sourceBuildMode === BuildMode.StaircaseParty || topAlignedWater || !enableWaterConvenience
-        ? []
-        : addStaircaseWaterConvenienceFillers(blocks, colorGrid, cache);
+    const useWaterConvenience = usesWorldMinY && !topAlignedWater && enableWaterConvenience;
+    const waterConvenienceFillerCandidates = useWaterConvenience ? addStaircaseWaterConvenienceFillers(blocks, colorGrid, cache) : [];
 
     if (buildMode === BuildMode.StaircaseSouthline) {
       const southlineOffsets = getStaircaseSouthlineColumnOffsets(blocks, topAlignedWater);
@@ -910,8 +908,7 @@ function getCachedStaircaseParts(
     const plan = usesWorldMinY ? planWorldMinY(blocks) : undefined;
     const atWorldMinY = buildAtWorldMinY && !!plan;
     let regroupsAtWorldMinY = false;
-    let worldMinY: GeneratedShape["worldMinY"] = plan === null ? { blocked: true }
-      : plan && { saves: plan.fillers.some(filler => filler.z >= 0), raises: plan.raised.size > 0 || groupRaises };
+    let worldPlan = plan;
     if (plan && atWorldMinY) {
       const raisedColumns = new Set<number>();
       for (const block of plan.raised) {
@@ -922,16 +919,20 @@ function getCachedStaircaseParts(
       const saved = new Set(plan.fillers);
       blocks = blocks.filter(block => !saved.has(block));
     } else if (groupRaises && !buildAtWorldMinY) {
-      // Grouping after the raise decides what building there gains.
-      worldMinY = getCachedStaircaseParts(colorGrid, cache, buildMode, paletteSeed, waterDrops, topAlignedWater, enableWaterConvenience, true,
-        includeTransparentBlocks, transparentPlacementMode, partyMinHeight)[0].worldMinY;
-      // Any other mode with these blocks only raises them there. Regrouping can build something else, or build where that cannot.
-      const regrouped = getVariant(buildMode, true), regroupedPlan = planWorldMinY(regrouped);
-      if (regroupedPlan) {
-        const heights = getRaisedPixelHeights(regrouped, regroupedPlan.raised), raisedHeights = plan && getRaisedPixelHeights(blocks, plan.raised);
+      // Water convenience can shift rows after grouping. Compare both layouts after that adjustment.
+      let regrouped = getVariant(buildMode, true);
+      if (useWaterConvenience) {
+        regrouped = cloneShapeBlocks(regrouped);
+        addStaircaseWaterConvenienceFillers(regrouped, colorGrid, cache);
+      }
+      worldPlan = planWorldMinY(regrouped);
+      if (worldPlan) {
+        const heights = getRaisedPixelHeights(regrouped, worldPlan.raised), raisedHeights = plan && getRaisedPixelHeights(blocks, plan.raised);
         regroupsAtWorldMinY = !raisedHeights || [...heights].some(([column, height]) => raisedHeights.get(column) !== height);
       }
     }
+    const worldMinY = worldPlan === null ? { blocked: true }
+      : worldPlan && { saves: worldPlan.fillers.some(filler => filler.z >= 0), raises: worldPlan.raised.size > 0 || groupRaises };
 
     if (belowPlatformWater) {
       const { loweredWaterBlocks, supportFloorYs } = buildBelowPlatformWaterBlocks(blocks, colorGrid, waterDrops);
