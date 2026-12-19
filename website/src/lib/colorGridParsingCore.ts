@@ -432,7 +432,7 @@ export function convertUnsupportedRegionToNearestPalette(
   if (availableColors.length === 0) return { convertedCount: 0, totalInputColorCount: 0, fewerOutputColorCount: 0, allInputColorsValid: false };
   const inputColors = new Set<number>();
   const outputColors = new Set<number>();
-  const convertedColors = new Set<number>();
+  const convertedColors = new Map<number, (typeof availableColors)[number]>();
   const d = imageData.data;
 
   for (let z = 0; z < MAP_SIZE; ++z) {
@@ -446,10 +446,12 @@ export function convertUnsupportedRegionToNearestPalette(
         continue;
       }
 
-      const nearest = findNearestPaletteColor(d[offset], d[offset + 1], d[offset + 2], availableColors)!;
-
-      convertedColors.add(key);
-      outputColors.add(packRgb(nearest.r, nearest.g, nearest.b));
+      let nearest = convertedColors.get(key);
+      if (!nearest) {
+        nearest = findNearestPaletteColor(d[offset], d[offset + 1], d[offset + 2], availableColors)!;
+        convertedColors.set(key, nearest);
+        outputColors.add(packRgb(nearest.r, nearest.g, nearest.b));
+      }
       d[offset] = nearest.r;
       d[offset + 1] = nearest.g;
       d[offset + 2] = nearest.b;
