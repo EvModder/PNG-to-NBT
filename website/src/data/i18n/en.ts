@@ -1,6 +1,7 @@
 /**
  * Public API:
  * - enCatalog
+ * - enPreviewWarnings
  * - MessageCatalog
  * - PluralForms
  *
@@ -30,6 +31,54 @@ type WidenStrings<T> =
 
 // Callers:
 // - src/api/generateTile.ts
+export const enPreviewWarnings = {
+  invalidSupportDetail: "Cannot be supported by {support}",
+  mushroomSpreadCount: {
+    one: "1 mushroom can spread: fewer than 5 of a kind in its 9×3×9 area",
+    other: "{count} mushrooms can spread: fewer than 5 of a kind in their 9×3×9 area",
+  } as PluralForms,
+  liftSupport: {
+    one: "{support} cannot support {count} lift",
+    other: "{support} cannot support {count} lifts",
+  } as PluralForms,
+  liftSupportDetail: "Liftable on another support: {blocks}",
+  placementWarnings: {
+    missingSupport: "Place support directly below: {blocks}",
+    scaffoldSupportFiller: "Scaffolding used as support needs a grounded connection",
+    scaffoldConnection: "Scaffolding needs a grounded connection",
+    supportMode: "Use Fragile or All support with a suitable block below: {blocks}",
+    supportBlock: "Choose a non-air support block for: {blocks}",
+    autoSupport: "Incompatible or missing generated support for: {blocks}",
+    invalidSupport: "Invalid support below: {blocks}",
+    transparentSupport: "Cannot be supported by a transparent platform: {blocks}",
+    attachmentSupport: {
+      one: "{blocks} requires support from selected sides",
+      other: "{blocks} require support from selected sides",
+    } as PluralForms,
+    shelfSupport: "Shelf mushrooms need manual side-support",
+    falling: "Unsupported falling blocks: {blocks}",
+    worldMinYSupport: "These blocks will be unsupported at Y=0: {blocks}",
+    tntIgnition: "TNT will be ignited by {blocks}",
+    tnt: "TNT can be ignited by {blocks}",
+    fireSpread: "Fire or lava will spread to {blocks}",
+    grassSpread: "Grass or mycelium will spread to dirt",
+    iceMelt: "Ice will melt due to nearby {blocks}",
+    snowMelt: "Snow will melt due to nearby {blocks}",
+    iceSnowMelt: "Ice/snow will melt due to nearby {blocks}",
+    meltRisk: "Ice needs block light level 10 or lower",
+    snowRisk: "Snow needs block light level 11 or lower",
+    iceSnowRisk: "Ice/snow needs block light level 10 or lower",
+    cropLight: "Wheat needs light level 8 or higher",
+    mushroomLight: "Mushrooms need light ≤ 12 unless on {blocks}",
+    mushroomSpread: "Mushrooms can spread onto nearby blocks",
+    frostedIce: "Frosted ice is temporary and can melt",
+    growthCover: "Growing plants' covers should be placed first",
+    missingCover: "Growing plants need transparent covers above",
+    coralSupport: "Coral needs adjacent water/waterlogged blocks",
+  },
+};
+
+// Callers:
 // - src/lib/messages.ts
 export const enCatalog = {
   locale: "en",
@@ -329,54 +378,11 @@ export const enCatalog = {
       one: "{count} placement needs support:",
       other: "{count} placements need support:",
     } as PluralForms,
-    invalidSupportDetail: "Cannot be supported by {support}",
-    mushroomSpreadCount: {
-      one: "1 mushroom can spread: fewer than 5 of a kind in its 9×3×9 area",
-      other: "{count} mushrooms can spread: fewer than 5 of a kind in their 9×3×9 area",
-    } as PluralForms,
-    liftSupport: {
-      one: "{support} cannot support {count} lift",
-      other: "{support} cannot support {count} lifts",
-    } as PluralForms,
-    liftSupportDetail: "Liftable on another support: {blocks}",
+    ...enPreviewWarnings,
     nonAirSupport: {
       one: "{block} needs non-air support",
       other: "{count} block types need non-air support",
     } as PluralForms,
-    placementWarnings: {
-      missingSupport: "Place support directly below: {blocks}",
-      scaffoldSupportFiller: "Scaffolding used as support needs a grounded connection",
-      scaffoldConnection: "Scaffolding needs a grounded connection",
-      supportMode: "Use Fragile or All support with a suitable block below: {blocks}",
-      supportBlock: "Choose a non-air support block for: {blocks}",
-      autoSupport: "Incompatible or missing generated support for: {blocks}",
-      invalidSupport: "Invalid support below: {blocks}",
-      transparentSupport: "Cannot be supported by a transparent platform: {blocks}",
-      attachmentSupport: {
-        one: "{blocks} requires support from selected sides",
-        other: "{blocks} require support from selected sides",
-      } as PluralForms,
-      shelfSupport: "Shelf mushrooms need manual side-support",
-      falling: "Unsupported falling blocks: {blocks}",
-      worldMinYSupport: "These blocks will be unsupported at Y=0: {blocks}",
-      tntIgnition: "TNT will be ignited by {blocks}",
-      tnt: "TNT can be ignited by {blocks}",
-      fireSpread: "Fire or lava will spread to {blocks}",
-      grassSpread: "Grass or mycelium will spread to dirt",
-      iceMelt: "Ice will melt due to nearby {blocks}",
-      snowMelt: "Snow will melt due to nearby {blocks}",
-      iceSnowMelt: "Ice/snow will melt due to nearby {blocks}",
-      meltRisk: "Ice needs block light level 10 or lower",
-      snowRisk: "Snow needs block light level 11 or lower",
-      iceSnowRisk: "Ice/snow needs block light level 10 or lower",
-      cropLight: "Wheat needs light level 8 or higher",
-      mushroomLight: "Mushrooms need light ≤ 12 unless on {blocks}",
-      mushroomSpread: "Mushrooms can spread onto nearby blocks",
-      frostedIce: "Frosted ice is temporary and can melt",
-      growthCover: "Growing plants' covers should be placed first",
-      missingCover: "Growing plants need transparent covers above",
-      coralSupport: "Coral needs adjacent water/waterlogged blocks",
-    },
     missingBlockAssignments: {
       one: "{count} input color has no preset-assigned block",
       other: "{count} input colors have no preset-assigned block",

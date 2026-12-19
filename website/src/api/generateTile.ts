@@ -10,7 +10,7 @@
 import * as defaults from "@/data/defaultSettings";
 import { BASE_COLORS, WATER_BASE_INDEX } from "@/data/mapColors";
 import { MINECRAFT_VERSIONS, type MinecraftVersion } from "@/data/minecraftVersions";
-import { enCatalog } from "@/data/i18n/en";
+import { enPreviewWarnings } from "@/data/i18n/en";
 import { Shade, type ColorGrid, type ShadedColorRef } from "@/types/color";
 import { BuildMode, SuppressStepDirection, FillerRole } from "@/types/conversion";
 import { SupportMode } from "@/types/ui";
@@ -270,9 +270,9 @@ export async function generateTile(request: GenerateTileRequest): Promise<Genera
   if (options.maxBlockLift > 0 && mixed.maxHeight === 0) warn("LIFT_INACTIVE", "Raised reuse is inactive for these generation/support/block settings.");
   const blockedLifts = mixed.unsupported ? countUnsupportedLifts(colorGrid, mixed.palette, mixed.unsupported) : 0;
   if (blockedLifts) {
-    warn("LIFT_UNSUPPORTED", plural(enCatalog.preview.liftSupport, blockedLifts)
+    warn("LIFT_UNSUPPORTED", plural(enPreviewWarnings.liftSupport, blockedLifts)
       .replace("{support}", options.supportBlock).replace("{count}", String(blockedLifts))
-      + `\n${enCatalog.preview.liftSupportDetail.replace("{blocks}", mixed.unsupported!.blocks.join(", "))}`);
+      + `\n${enPreviewWarnings.liftSupportDetail.replace("{blocks}", mixed.unsupported!.blocks.join(", "))}`);
   }
   options.maxBlockLift = mixed.maxHeight;
   options.jumpableTops &&= options.maxBlockLift === 1;
@@ -335,9 +335,9 @@ export async function generateTile(request: GenerateTileRequest): Promise<Genera
   }
   for (const { kind, blocks, support, spreadable } of getPlacementWarnings([geometry.supportShape], selections, fillerAssignments,
     options.assumeSupportFloor, mode, options.crubTech, options.belowPlatformWater)) {
-    warn(PLACEMENT_CODES[kind], plural(enCatalog.preview.placementWarnings[kind], blocks.length).replace("{blocks}", blocks.join(", "))
-      + (support ? `\n${enCatalog.preview.invalidSupportDetail.replace("{support}", support)}` : "")
-      + (spreadable ? `\n${plural(enCatalog.preview.mushroomSpreadCount, spreadable).replace("{count}", String(spreadable))}` : ""));
+    warn(PLACEMENT_CODES[kind], plural(enPreviewWarnings.placementWarnings[kind], blocks.length).replace("{blocks}", blocks.join(", "))
+      + (support ? `\n${enPreviewWarnings.invalidSupportDetail.replace("{support}", support)}` : "")
+      + (spreadable ? `\n${plural(enPreviewWarnings.mushroomSpreadCount, spreadable).replace("{count}", String(spreadable))}` : ""));
   }
   if (neededRoles?.get(FillerRole.SupportWaterSides) && options.support !== SupportMode.None && directWater && !options.autoPickSupports
     && !isWaterSideSupportFillerValid(options.supportBlock)) {
