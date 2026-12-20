@@ -9,7 +9,6 @@
  */
 import { MAP_SIZE } from "@/utils/color";
 import {
-  buildConversionNotices,
   buildCustomShadeLookup,
   convertUnsupportedRegionToNearestPalette,
   extractImageRegionPixels,
@@ -55,10 +54,9 @@ function parseAssignedTiles(message: TileParsingWorkerRequest): TileParsingWorke
     const localStartX = tile.startX - originX;
     const localStartZ = tile.startZ - originZ;
     let analysis = scanImageRegionToColorGrid(imageData, localStartX, localStartZ, baseLookup, customLookup);
-    let tileHasBlockingIssue = analysis.unsupportedColors.length > 0;
 
     if (analysis.unsupportedColors.length > 0 && autoFixInvalidColors) {
-      const conversionSummary = convertUnsupportedRegionToNearestPalette(
+      convertUnsupportedRegionToNearestPalette(
         imageData,
         localStartX,
         localStartZ,
@@ -67,12 +65,11 @@ function parseAssignedTiles(message: TileParsingWorkerRequest): TileParsingWorke
       );
       analysis = scanImageRegionToColorGrid(imageData, localStartX, localStartZ, baseLookup, customLookup);
       if (analysis.unsupportedColors.length === 0) {
-        paletteNotices.push(...buildConversionNotices(conversionSummary));
         imagePatches.push(extractImagePatch(imageData, localStartX, localStartZ, tile.startX, tile.startZ));
-        tileHasBlockingIssue = false;
       }
     }
     if (analysis.unsupportedColors.length > 0) {
+      hasBlockingIssue = true;
       paletteNotices.push({ kind: PaletteNoticeKind.UnsupportedPaletteColors, colors: analysis.unsupportedColors, restrictedPalette: !!allowedColors });
     }
 
@@ -85,7 +82,6 @@ function parseAssignedTiles(message: TileParsingWorkerRequest): TileParsingWorke
       imageStats: analysis.imageStats,
       cacheKey: analysis.cacheKey,
     });
-    hasBlockingIssue ||= tileHasBlockingIssue;
 
     self.postMessage({
       id: message.id,

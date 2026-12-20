@@ -14,7 +14,6 @@
  * - cloneImageData()
  * - extractImageRegionPixels()
  * - convertUnsupportedRegionToNearestPalette()
- * - buildConversionNotices()
  *
  * Callers:
  * - src/Index.tsx
@@ -27,7 +26,6 @@
  */
 import { BASE_COLORS, TRANSPARENCY_BASE_INDEX, WATER_BASE_INDEX } from "@/data/mapColors";
 import { getShadedRgb, packRgb, unpackRgb, MAP_SIZE, TRANSPARENT_COLOR } from "@/utils/color";
-import { PaletteNoticeKind, type PaletteNotice } from "@/types/paletteNotice";
 import { Shade, type ColorGrid, type ColorRgb, type ShadedColorRef } from "@/types/color";
 import { FlatModeBehavior, getPixelParity, PixelParity, type ColorFrequencyMap, type ColorGridStats } from "@/lib/colorGridAnalysis";
 import { getColorGridCacheKey } from "@/utils/colorGridKey";
@@ -39,13 +37,6 @@ type ColorGridRegionScanResult = {
   unsupportedColors: number[];
   imageStats: ColorGridStats;
   cacheKey: string;
-};
-
-type PaletteConversionSummary = {
-  convertedCount: number;
-  totalInputColorCount: number;
-  fewerOutputColorCount: number;
-  allInputColorsValid: boolean;
 };
 
 let baseColorLookup: Map<number, ShadedColorRef> | null = null;
@@ -427,11 +418,9 @@ export function convertUnsupportedRegionToNearestPalette(
   startZ: number,
   baseLookup: Map<number, ShadedColorRef>,
   customLookup: Map<number, ShadedColorRef>,
-): PaletteConversionSummary {
+): void {
   const availableColors = getNearestPaletteColors(baseLookup, customLookup);
-  if (availableColors.length === 0) return { convertedCount: 0, totalInputColorCount: 0, fewerOutputColorCount: 0, allInputColorsValid: false };
-  const inputColors = new Set<number>();
-  const outputColors = new Set<number>();
+  if (!availableColors.length) return;
   const convertedColors = new Map<number, (typeof availableColors)[number]>();
   const d = imageData.data;
 
@@ -440,41 +429,16 @@ export function convertUnsupportedRegionToNearestPalette(
       const offset = ((startZ + z) * imageData.width + (startX + x)) * 4;
       if (d[offset + 3] === 0) continue;
       const key = packRgb(d[offset], d[offset + 1], d[offset + 2]);
-      inputColors.add(key);
-      if (baseLookup.has(key) || customLookup.has(key)) {
-        outputColors.add(key);
-        continue;
-      }
+      if (baseLookup.has(key) || customLookup.has(key)) continue;
 
       let nearest = convertedColors.get(key);
       if (!nearest) {
         nearest = findNearestPaletteColor(d[offset], d[offset + 1], d[offset + 2], availableColors)!;
         convertedColors.set(key, nearest);
-        outputColors.add(packRgb(nearest.r, nearest.g, nearest.b));
       }
       d[offset] = nearest.r;
       d[offset + 1] = nearest.g;
       d[offset + 2] = nearest.b;
     }
   }
-
-  return {
-    convertedCount: convertedColors.size,
-    allInputColorsValid: inputColors.values().every(key => getBaseColorLookup().has(key)),
-    totalInputColorCount: inputColors.size,
-    fewerOutputColorCount: inputColors.size - outputColors.size,
-  };
-}
-
-// Callers:
-// - src/lib/colorGridParsing.ts
-// - src/lib/tileParsing.worker.ts
-export function buildConversionNotices(
-  { convertedCount, totalInputColorCount, fewerOutputColorCount, allInputColorsValid }: PaletteConversionSummary,
-): PaletteNotice[] {
-  const notices: PaletteNotice[] = [
-    { kind: PaletteNoticeKind.ConvertedPaletteColors, convertedCount, totalInputColorCount, allInputColorsValid },
-  ];
-  if (fewerOutputColorCount > 0) notices.push({ kind: PaletteNoticeKind.ReducedUniqueColors, fewerOutputColorCount });
-  return notices;
 }

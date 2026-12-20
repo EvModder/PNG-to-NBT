@@ -23,7 +23,6 @@ import { MAP_SIZE, packRgb } from "@/utils/color";
 import type { ColorGrid, ColorRgb } from "@/types/color";
 import type { ColorGridStats } from "@/lib/colorGridAnalysis";
 import {
-  buildConversionNotices,
   buildCustomShadeLookup,
   cloneImageData,
   extractImageRegionPixels,
@@ -250,59 +249,39 @@ export async function loadImageDataFromFile(file: File): Promise<ImageData> {
   return loadBrowserImageData(file);
 }
 
-function aggregatePaletteNotices(tileNotices: readonly PaletteNotice[], input: ImageData, output: ImageData): PaletteNotice[] {
-  let sizeError: PaletteNotice | null = null;
+function aggregatePaletteNotices(tileNotices: readonly PaletteNotice[], input: ImageData, output: ImageData, customColors: ColorRgb[]): PaletteNotice[] {
   const unsupportedColors = new Set<number>();
   let restrictedPalette = false;
-  let hasConversion = false;
-  const freeformNotices: PaletteNotice[] = [];
-  const lossyFormatNotices: PaletteNotice[] = [];
-
   for (const notice of tileNotices) {
-    switch (notice.kind) {
-      case PaletteNoticeKind.SizeError:
-        sizeError ??= notice;
-        break;
-      case PaletteNoticeKind.UnsupportedPaletteColors:
-        restrictedPalette ||= notice.restrictedPalette;
-        for (const color of notice.colors) unsupportedColors.add(color);
-        break;
-      case PaletteNoticeKind.ConvertedPaletteColors:
-        hasConversion = true;
-        break;
-      case PaletteNoticeKind.LossyFormatHint:
-        lossyFormatNotices.push(notice);
-        break;
-      case PaletteNoticeKind.Freeform:
-        freeformNotices.push(notice);
-        break;
-    }
+    if (notice.kind !== PaletteNoticeKind.UnsupportedPaletteColors) continue;
+    restrictedPalette ||= notice.restrictedPalette;
+    for (const color of notice.colors) unsupportedColors.add(color);
   }
 
   const notices: PaletteNotice[] = [];
-  if (sizeError) notices.push(sizeError);
   if (unsupportedColors.size > 0) notices.push(messages.parsing.unsupportedPaletteColorsNotice([...unsupportedColors], restrictedPalette));
-  if (hasConversion) {
-    // Count distinct colors across the image, including tiles that needed no conversion.
+  // Both parsers copy the image only for corrections. Count distinct colors across all tiles once.
+  if (input !== output) {
     const inputColors = new Set<number>();
     const outputColors = new Set<number>();
-    const convertedColors = new Set<number>();
+    let convertedCount = 0;
     for (let i = 0; i < input.data.length; i += 4) {
       if (input.data[i + 3] === 0) continue;
       const before = packRgb(input.data[i], input.data[i + 1], input.data[i + 2]);
       const after = packRgb(output.data[i], output.data[i + 1], output.data[i + 2]);
+      if (before !== after && !inputColors.has(before)) ++convertedCount;
       inputColors.add(before);
       outputColors.add(after);
-      if (before !== after) convertedColors.add(before);
     }
-    notices.push(...buildConversionNotices({
-      convertedCount: convertedColors.size,
-      totalInputColorCount: inputColors.size,
-      fewerOutputColorCount: inputColors.size - outputColors.size,
-      allInputColorsValid: inputColors.values().every(key => getBaseColorLookup().has(key)),
-    }));
+    if (convertedCount) {
+      const base = getBaseColorLookup();
+      const custom = buildCustomShadeLookup(customColors);
+      const allInputColorsValid = inputColors.values().every(key => base.has(key) || custom.has(key));
+      notices.push({ kind: PaletteNoticeKind.ConvertedPaletteColors, convertedCount, totalInputColorCount: inputColors.size, allInputColorsValid });
+      const fewerOutputColorCount = inputColors.size - outputColors.size;
+      if (fewerOutputColorCount > 0) notices.push({ kind: PaletteNoticeKind.ReducedUniqueColors, fewerOutputColorCount });
+    }
   }
-  notices.push(...lossyFormatNotices, ...freeformNotices);
   return notices;
 }
 
@@ -352,10 +331,8 @@ export function convertImageToColorGridSet(
       const startX = col * MAP_SIZE;
       const startZ = row * MAP_SIZE;
       let analysis = scanImageRegionToColorGrid(workingImageData, startX, startZ, baseLookup, customLookup);
-      let paletteNotices: PaletteNotice[] = [];
-      let tileHasBlockingIssue = analysis.unsupportedColors.length > 0;
       if (analysis.unsupportedColors.length > 0 && autoFixInvalidColors) {
-        const conversionSummary = convertUnsupportedRegionToNearestPalette(
+        convertUnsupportedRegionToNearestPalette(
           ensureWorkingImageData(),
           startX,
           startZ,
@@ -363,14 +340,10 @@ export function convertImageToColorGridSet(
           customLookup,
         );
         analysis = scanImageRegionToColorGrid(workingImageData, startX, startZ, baseLookup, customLookup);
-        if (analysis.unsupportedColors.length === 0) {
-          paletteNotices = buildConversionNotices(conversionSummary);
-          tileHasBlockingIssue = false;
-        } else {
-          paletteNotices = [messages.parsing.unsupportedPaletteColorsNotice(analysis.unsupportedColors, !!allowedColors)];
-        }
-      } else if (analysis.unsupportedColors.length > 0) {
-        paletteNotices = [messages.parsing.unsupportedPaletteColorsNotice(analysis.unsupportedColors, !!allowedColors)];
+      }
+      if (analysis.unsupportedColors.length > 0) {
+        tileNotices.push(messages.parsing.unsupportedPaletteColorsNotice(analysis.unsupportedColors, !!allowedColors));
+        hasBlockingIssue = true;
       }
       tiles.push({
         row,
@@ -381,8 +354,6 @@ export function convertImageToColorGridSet(
         imageStats: analysis.imageStats,
         cacheKey: analysis.cacheKey,
       });
-      tileNotices.push(...paletteNotices);
-      hasBlockingIssue ||= tileHasBlockingIssue;
     }
   }
 
@@ -391,7 +362,7 @@ export function convertImageToColorGridSet(
     tiles,
     tileRows,
     tileCols,
-    paletteNotices: [...preprocessed.paletteNotices, ...aggregatePaletteNotices(tileNotices, baseImageData, workingImageData)],
+    paletteNotices: [...preprocessed.paletteNotices, ...aggregatePaletteNotices(tileNotices, baseImageData, workingImageData, customColors)],
     hasBlockingIssue,
   };
 }
@@ -451,7 +422,7 @@ export async function convertImageToColorGridSetAsync(
       tiles: workerResult.tiles,
       tileRows,
       tileCols,
-      paletteNotices: [...preprocessed.paletteNotices, ...aggregatePaletteNotices(workerResult.paletteNotices, baseImageData, workerResult.imageData)],
+      paletteNotices: [...preprocessed.paletteNotices, ...aggregatePaletteNotices(workerResult.paletteNotices, baseImageData, workerResult.imageData, customColors)],
       hasBlockingIssue: workerResult.hasBlockingIssue,
     };
   } catch {

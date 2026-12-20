@@ -10,7 +10,6 @@
  * - src/components/ImageColorNotice.tsx
  * - src/components/PanelImagePreview.tsx
  * - src/lib/colorGridParsing.ts
- * - src/lib/colorGridParsingCore.ts
  * - src/lib/messages.ts
  * - src/lib/tileParsing.worker.ts
  * - src/lib/tileParsingWorkerClient.ts
@@ -21,7 +20,6 @@
 // - src/components/ImageColorNotice.tsx
 // - src/components/PanelImagePreview.tsx
 // - src/lib/colorGridParsing.ts
-// - src/lib/colorGridParsingCore.ts
 // - src/lib/messages.ts
 // - src/lib/tileParsing.worker.ts
 export enum PaletteNoticeKind {
@@ -43,7 +41,6 @@ export enum PaletteNoticeKind {
 // - src/components/ImageColorNotice.tsx
 // - src/components/PanelImagePreview.tsx
 // - src/lib/colorGridParsing.ts
-// - src/lib/colorGridParsingCore.ts
 // - src/lib/messages.ts
 // - src/lib/tileParsingWorkerClient.ts
 // - src/lib/tileParsingWorkerTypes.ts
