@@ -47,16 +47,23 @@ export interface PreviewPixelReplacement {
 // - src/components/PreviewCanvas.tsx
 export type PreviewPixelMask = Uint8Array;
 
-const BLOCK_BASE_COLOR_INDEX = new Map(Object.keys(MINECRAFT_VERSIONS).map(key => {
-  const version = key as MinecraftVersion;
+const blockColorIndices = new Map<MinecraftVersion, Map<string, number>>();
+
+function getBlockColorIndex(version: MinecraftVersion) {
+  const cached = blockColorIndices.get(version);
+  if (cached) return cached;
   const catalog = getMinecraftCatalog(MINECRAFT_VERSIONS[version].dataVersion);
-  return [version, new Map(catalog.blocks.flatMap((blocks, id) =>
-    [...blocks, ...catalog.excluded[id]].map(block => [block, id] as const),
-  ))] as const;
-}));
+  const colors = new Map<string, number>();
+  catalog.blocks.forEach((blocks, id) => {
+    for (const block of blocks) colors.set(block, id);
+    for (const block of catalog.excluded[id]) colors.set(block, id);
+  });
+  blockColorIndices.set(version, colors);
+  return colors;
+}
 
 function getBlockLightShadeReplacement(block: string, version: MinecraftVersion): readonly [number, number, number] | null {
-  const colors = BLOCK_BASE_COLOR_INDEX.get(version)!;
+  const colors = getBlockColorIndex(version);
   const baseIndex = colors.get(toDisplayName(block)) ?? colors.get(normalizeBlockId(block));
   if (baseIndex === undefined || baseIndex === TRANSPARENCY_BASE_INDEX) return null;
   const { r, g, b } = BASE_COLORS[baseIndex];
@@ -205,7 +212,7 @@ function collectRetainedPixelReplacements(
 ): PreviewPixelReplacement[] {
   if (!retainedState) return [];
   const { blocks, pixelMask } = retainedState;
-  const colors = BLOCK_BASE_COLOR_INDEX.get(selections.minecraftVersion ?? DEFAULT_MINECRAFT_VERSION)!;
+  const colors = getBlockColorIndex(selections.minecraftVersion ?? DEFAULT_MINECRAFT_VERSION);
   const assignments = buildFillerAssignmentMap(fillerAssignments);
   const fillerColors = new Map<string, ColorRef | null>();
   const colorAt = (coord: number): ColorRef | null => {

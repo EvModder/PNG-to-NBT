@@ -90,13 +90,15 @@ Side/ceiling attachments, compound blocks and exotic custom shapes retain docume
 limits, not blanket survival guarantees. Older obfuscated JARs need a mapped probe;
 historical targets intentionally use modern substrate rules. Modded blocks are out of scope.
 
-Image import checks:
+Image import and preview checks:
 ```bash
 bun run test:images-browser
+bun run test:preview-browser
 ```
 
 Checks exact palette PNGs and color-managed photos in Chromium and WebKit using
-generated PNGs with gamma/chromaticity metadata.
+generated PNGs with gamma/chromaticity metadata. The preview suite checks canvas
+pixels, including tile selection, range masks and filler replacements.
 
 Worker checks:
 ```bash
