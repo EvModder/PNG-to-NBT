@@ -615,12 +615,12 @@ const Index = () => {
     try {
       const name = JSON.parse(localStorage.getItem(LS_KEYS.activePreset) || '""');
       const targetName = name || DEFAULT_ACTIVE_PRESET_NAME;
-      const idx = loadPresets().findIndex(p => p.name === targetName);
+      const idx = presets.findIndex(p => p.name === targetName);
       if (idx >= 0) return idx;
     } catch {
       /* ignore */
     }
-    const idx = loadPresets().findIndex(p => p.name === DEFAULT_ACTIVE_PRESET_NAME);
+    const idx = presets.findIndex(p => p.name === DEFAULT_ACTIVE_PRESET_NAME);
     return idx >= 0 ? idx : 0;
   });
   const [supportFillerBlock, setSupportFillerBlock] = usePersistedState(LS_KEYS.supportFiller, DEFAULT_SUPPORT_FILLER_BLOCK);
