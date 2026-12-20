@@ -1,7 +1,7 @@
 // Checks that file and export headers match the code: purpose first, then Public API and
 // Callers lists with one entry per line. `--fix` rewrites them from the code's exports and imports.
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join, normalize, relative } from "node:path";
+import { join, posix, relative, sep } from "node:path";
 
 const ROOT = join(import.meta.dirname, "..");
 const SOURCE_EXTENSIONS = [".ts", ".tsx"];
@@ -11,7 +11,7 @@ function listFiles(dir: string, extensions: string[]): string[] {
   return readdirSync(dir).flatMap(name => {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) return listFiles(path, extensions);
-    return extensions.some(extension => name.endsWith(extension)) ? [relative(ROOT, path)] : [];
+    return extensions.some(extension => name.endsWith(extension)) ? [relative(ROOT, path).replaceAll(sep, "/")] : [];
   });
 }
 
@@ -25,12 +25,11 @@ const text = new Map(referrers.map(file => [file, readFileSync(join(ROOT, file),
 
 function resolveSpecifier(from: string, specifier: string): string | null {
   let base: string;
-  if (specifier.startsWith("@/")) base = join("src", specifier.slice(2));
+  if (specifier.startsWith("@/")) base = posix.join("src", specifier.slice(2));
   else if (specifier.startsWith("/src/")) base = specifier.slice(1);
-  else if (specifier.startsWith(".")) base = join(dirname(from), specifier);
+  else if (specifier.startsWith(".")) base = posix.join(posix.dirname(from), specifier);
   else return null;
-  base = normalize(base);
-  return [base, ...SOURCE_EXTENSIONS.map(extension => base + extension), join(base, "index.ts")].find(path => text.has(path)) ?? null;
+  return [base, ...SOURCE_EXTENSIONS.map(extension => base + extension), posix.join(base, "index.ts")].find(path => text.has(path)) ?? null;
 }
 
 // Files that load each file, and files that take each export ("default" for default imports).
@@ -71,7 +70,7 @@ const problems: string[] = [];
 const report = (file: string, message: string) => problems.push(`${file}: ${message}`);
 // Code-unit order, as used everywhere else in the project.
 const byPath = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-const covers = (entry: string, path: string) => entry.endsWith("/*") ? dirname(path) === entry.slice(0, -2) : entry === path;
+const covers = (entry: string, path: string) => entry.endsWith("/*") ? posix.dirname(path) === entry.slice(0, -2) : entry === path;
 
 // Keep wildcards that still match a caller; list every other caller once, sorted.
 function expectedCallers(listed: string[], actual: Set<string>): string[] {
@@ -129,6 +128,7 @@ function checkFile(file: string): string | null {
     if (inline || expected.join() !== entries.join()) {
       if (!actual.size) continue;
       report(file, `${names.join(", ")}: Callers should be ${expected.join(", ")}`);
+      if (!FIX) continue;
       sourceLines.splice(index, end - index, "// Callers:", ...expected.map(entry => `// - ${entry}`));
       changed = true;
     }
@@ -199,8 +199,14 @@ function checkFile(file: string): string | null {
 }
 
 for (const file of sources) {
+  const before = problems.length;
   const fixed = checkFile(file);
-  if (FIX && fixed !== null) writeFileSync(join(ROOT, file), fixed);
+  if (FIX && fixed !== null) {
+    writeFileSync(join(ROOT, file), fixed);
+    text.set(file, fixed);
+    problems.length = before;
+    checkFile(file);
+  }
 }
 if (problems.length) {
   console.error(problems.join("\n"));
