@@ -224,7 +224,9 @@ async function loadTiffImageData(file: File): Promise<ImageData> {
   if (!ifd) throw new Error(messages.parsing.tiffNoImageData);
   UTIF.decodeImage(buffer, ifd);
   const rgba = UTIF.toRGBA8(ifd);
-  return new ImageData(new Uint8ClampedArray(rgba), ifd.width, ifd.height);
+  // UTIF allocates a fresh, unshared RGBA buffer.
+  const pixels = new Uint8ClampedArray(rgba.buffer as ArrayBuffer, rgba.byteOffset, rgba.byteLength);
+  return new ImageData(pixels, ifd.width, ifd.height);
 }
 
 // Callers:
