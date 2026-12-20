@@ -222,7 +222,7 @@ export function ToolbarBuildSettings({
                   onCommit={drop => setNormalizedWaterDrop(shade, drop)}
                   title={tooltip}
                   aria-label={ariaLabel}
-                  className="bg-input border border-border rounded px-1 h-6 text-foreground text-xs w-12 text-center disabled:cursor-not-allowed"
+                  className="h-6 w-10 text-center"
                 />
               </label>
             );
@@ -251,7 +251,7 @@ export function ToolbarBuildSettings({
             onCommit={setLatePairsGap}
             title={messages.buildMode.latePairsGapTooltip}
             aria-label={messages.buildMode.latePairsGapLabel}
-            className="bg-input border border-border rounded px-1 h-6 text-foreground text-xs w-12 text-center disabled:opacity-55 disabled:cursor-not-allowed"
+            className="h-6 w-10 text-center disabled:opacity-55"
           />
         </>
       ),
@@ -277,7 +277,7 @@ export function ToolbarBuildSettings({
             onCommit={setLayerGap}
             title={messages.buildMode.layerGapTooltip}
             aria-label={messages.buildMode.layerGapLabel}
-            className="bg-input border border-border rounded px-1 h-6 text-foreground text-xs w-12 text-center disabled:opacity-55 disabled:cursor-not-allowed"
+            className="h-6 w-10 text-center disabled:opacity-55"
           />
         </>
       ),

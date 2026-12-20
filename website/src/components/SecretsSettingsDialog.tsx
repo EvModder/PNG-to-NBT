@@ -369,7 +369,7 @@ export function SecretsSettingsDialog({
                 max={SUPPRESS_STEP_LIMITS.maxOffset}
                 value={minSuppressStepOffset}
                 onCommit={setMinSuppressStepOffset}
-                className="h-5 w-16 rounded border border-border bg-input pl-1.5 pr-0 text-xs text-foreground"
+                className="h-5 w-16 pl-1.5"
               />
             </label>
           </div>
@@ -400,7 +400,7 @@ export function SecretsSettingsDialog({
                 max={SUPPRESS_STEP_LIMITS.maxLift}
                 value={maxStepColorBlockLift}
                 onCommit={setMaxStepColorBlockLift}
-                className="h-5 w-16 rounded border border-border bg-input pl-1.5 pr-0 text-xs text-foreground"
+                className="h-5 w-16 pl-1.5"
               />
             </label>
           </div>

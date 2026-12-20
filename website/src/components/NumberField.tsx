@@ -22,7 +22,7 @@ type NumberFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "va
 // - src/components/PanelImagePreview.tsx
 // - src/components/SecretsSettingsDialog.tsx
 // - src/components/ToolbarBuildSettings.tsx
-export function NumberField({ value, onCommit, min, max, ...inputProps }: NumberFieldProps) {
+export function NumberField({ value, onCommit, min, max, className = "", ...inputProps }: NumberFieldProps) {
   // Null unless editing, so the field always falls back to the committed value.
   const [draft, setDraft] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -44,6 +44,7 @@ export function NumberField({ value, onCommit, min, max, ...inputProps }: Number
       {...inputProps}
       ref={inputRef}
       type="number"
+      className={`rounded border border-border bg-input pr-0 text-xs text-foreground scheme-light dark:scheme-dark disabled:cursor-not-allowed ${className}`}
       min={min}
       max={max}
       value={draft ?? value}

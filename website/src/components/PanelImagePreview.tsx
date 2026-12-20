@@ -852,7 +852,7 @@ export function PanelImagePreview({
                     value={westEastSlopeRun}
                     onCommit={setWestEastSlopeRun}
                     aria-label={messages.preview.westEastSlopeRunTitle}
-                    className="bg-input border border-border rounded px-1 h-6 text-foreground text-xs w-12 text-center"
+                    className="h-6 w-12 text-center"
                   />
                 </label>
                 <label className="inline-flex items-center gap-1" title={messages.preview.westEastSlopeRiseTitle}>
@@ -863,7 +863,7 @@ export function PanelImagePreview({
                     value={westEastSlopeRise}
                     onCommit={setWestEastSlopeRise}
                     aria-label={messages.preview.westEastSlopeRiseTitle}
-                    className="bg-input border border-border rounded px-1 h-6 text-foreground text-xs w-12 text-center"
+                    className="h-6 w-12 text-center"
                   />
                 </label>
               </div>
