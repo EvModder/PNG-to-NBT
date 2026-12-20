@@ -213,12 +213,8 @@ function getGeneratedShapeSignatureId(shape: GeneratedShape): GeneratedShapeSign
 }
 
 function cloneShapeBlocks(blocks: ShapeBlock[]): ShapeBlock[] {
-  return blocks.map(block => ({
-    x: block.x,
-    y: block.y,
-    z: block.z,
-    ref: block.ref.kind === "color" ? { kind: "color", color: block.ref.color } : { kind: "filler", role: block.ref.role },
-  }));
+  // Staircase variants move blocks without changing their color or filler references.
+  return blocks.map(({ x, y, z, ref }) => ({ x, y, z, ref }));
 }
 
 function buildFillerCandidates(blocks: ShapeBlock[], occupiedExtraBlocks: ShapeBlock[] = []): FillerCandidate[] {

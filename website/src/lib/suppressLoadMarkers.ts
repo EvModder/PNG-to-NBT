@@ -234,29 +234,12 @@ function buildSuppressStepPairMarkers(
   );
   const markers: LoadSpotMarkerEntry[] = [];
 
-  if (isXAxisDirection(stepDirection)) {
-    for (let z = 0; z < MAP_SIZE; ++z) {
-      const marker = {
-        x: markerLine,
-        y: markerY,
-        z,
-        blockName: orientLoadSpotMarkerBlockName(markerBlockName, stepDirection),
-      };
-      if (getPixelParity(marker.x, marker.z) !== PixelParity.Recessive) continue;
-      markers.push(marker);
-    }
-    return markers;
-  }
-
-  for (let x = 0; x < MAP_SIZE; ++x) {
-    const marker = {
-      x,
-      y: markerY,
-      z: markerLine,
-      blockName: orientLoadSpotMarkerBlockName(markerBlockName, stepDirection),
-    };
-    if (getPixelParity(marker.x, marker.z) !== PixelParity.Recessive) continue;
-    markers.push(marker);
+  const xAxis = isXAxisDirection(stepDirection);
+  const blockName = orientLoadSpotMarkerBlockName(markerBlockName, stepDirection);
+  for (let i = 0; i < MAP_SIZE; ++i) {
+    const x = xAxis ? markerLine : i;
+    const z = xAxis ? i : markerLine;
+    if (getPixelParity(x, z) === PixelParity.Recessive) markers.push({ x, y: markerY, z, blockName });
   }
   return markers;
 }

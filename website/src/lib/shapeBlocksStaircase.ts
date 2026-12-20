@@ -330,15 +330,11 @@ export function buildTransparentStaircaseBlocks(
   for (let x = 0; x < colorGrid.length; ++x) {
     const rowTopY = rowTopYByColumn[x];
     const nextSeenY = new Array<number | undefined>(colorGrid[0].length);
-    const nextSeenZ = new Array<number | undefined>(colorGrid[0].length);
     let southSeenY: number | undefined;
-    let southSeenZ: number | undefined;
     for (let z = colorGrid[0].length - 1; z >= 0; --z) {
       const topY = rowTopY.get(z);
       if (topY !== undefined) southSeenY = topY;
-      if (topY !== undefined) southSeenZ = z;
       nextSeenY[z] = southSeenY;
-      nextSeenZ[z] = southSeenZ;
     }
 
     let northSeenY: number | undefined;

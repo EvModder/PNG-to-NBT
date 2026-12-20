@@ -395,7 +395,9 @@ export function buildBelowPlatformWaterPreviewBlocks(
 //
 // Pixels of grounded colors: z by x line, and the z rows that hold any.
 export type GroundedPixels = { cells: Map<number, number[]>; rows: Set<number> };
-const ALL_LINES: ReadonlySet<number> = new Set(Array.from({ length: MAP_SIZE }, (_, line) => line));
+const ALL_COLUMNS = Array.from({ length: MAP_SIZE }, (_, x) => x);
+const ALL_LINES: ReadonlySet<number> = new Set(ALL_COLUMNS);
+const ROWS_WITH_NORTH_NEIGHBOR = ALL_COLUMNS.slice(1);
 
 // Callers:
 // - src/lib/shapeGeneration.ts
@@ -412,10 +414,11 @@ export function buildStepPhaseBlocks(
   grounded?: GroundedPixels,
 ): ShapeBlockSet {
   const belowPlatformWater = waterDrops !== undefined;
+  const scanX = currentSpec.axis === "x" ? currentSpec.lines : ALL_COLUMNS;
   // The rows that can hold this phase's pixels, north to south: a phase stepping along Z includes only its own rows.
   const scanZ = currentSpec.axis === "z"
     ? currentSpec.lines.filter(z => z >= 1 && z < MAP_SIZE).toSorted((a, b) => a - b)
-    : Array.from({ length: MAP_SIZE - 1 }, (_, index) => index + 1);
+    : ROWS_WITH_NORTH_NEIGHBOR;
   const stepBlocks: ShapeBlock[] = [];
   const loweredWaterBlocks: ShapeBlock[] = [];
   const occupied = new Set<ShapeCoordKey>();
@@ -478,7 +481,6 @@ export function buildStepPhaseBlocks(
     skipLines?: ReadonlySet<number>,
   ) => {
     if (!adjacentSpec) return;
-    const scanX = currentSpec.axis === "x" ? currentSpec.lines : Array.from({ length: MAP_SIZE }, (_, index) => index);
     for (const x of scanX) {
       if (x < 0 || x >= MAP_SIZE) continue;
       if (mixedColumnHeights?.has(x) || skipLines?.has(x)) continue;
@@ -502,7 +504,6 @@ export function buildStepPhaseBlocks(
   ) => {
     if (belowPlatformWater) return;
     if (!adjacentSpec) return;
-    const scanX = currentSpec.axis === "x" ? currentSpec.lines : Array.from({ length: MAP_SIZE }, (_, index) => index);
     for (const x of scanX) {
       if (x < 0 || x >= MAP_SIZE) continue;
       for (const z of scanZ) {
@@ -519,7 +520,6 @@ export function buildStepPhaseBlocks(
   };
 
   const collectCurrentPhaseNorthReuse = () => {
-    const scanX = currentSpec.axis === "x" ? currentSpec.lines : Array.from({ length: MAP_SIZE }, (_, index) => index);
     for (const x of scanX) {
       if (x < 0 || x >= MAP_SIZE) continue;
       for (const z of scanZ) {
@@ -585,7 +585,6 @@ export function buildStepPhaseBlocks(
 
   const collectBelowPlatformWaterColumns = () => {
     if (!belowPlatformWater || !allowMixStepReuse) return;
-    const scanX = currentSpec.axis === "x" ? currentSpec.lines : Array.from({ length: MAP_SIZE }, (_, index) => index);
     for (const x of scanX) {
       if (x < 0 || x >= MAP_SIZE) continue;
       let repeatSouthWater = false;
