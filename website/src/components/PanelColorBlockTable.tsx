@@ -308,6 +308,7 @@ export const PanelColorBlockTable = memo(function PanelColorBlockTable({
   const unusedColorCount = restrictToPresetColors
     ? unusedIndices.filter(index => selectedBlocks[index]).length
     : unusedIndices.length;
+  const firstUsedIndex = usedIndices[0];
 
   useLayoutEffect(() => {
     const el = blockMeasureSelectRef.current;
@@ -320,7 +321,7 @@ export const PanelColorBlockTable = memo(function PanelColorBlockTable({
       parseFloat(cs.borderLeftWidth || "0") +
       parseFloat(cs.borderRightWidth || "0");
     if (Number.isFinite(insets) && insets >= 0) setBlockMeasureInsetsPx(insets);
-  }, [blockDisplayMode, showIds, showNames, showOptions, imageValid]);
+  }, [blockDisplayMode, showIds, showNames, showOptions, firstUsedIndex]);
 
   const blockColMinWidthPx = useMemo(() => {
     const canvas = document.createElement("canvas");
@@ -373,7 +374,6 @@ export const PanelColorBlockTable = memo(function PanelColorBlockTable({
   }, [
     blockColExpanded,
     blockDisplayMode,
-    sortColorCounts,
     columnOrder,
     hasRequiredCol,
     imageValid,
@@ -532,7 +532,7 @@ export const PanelColorBlockTable = memo(function PanelColorBlockTable({
       block: blockDisplayMode === "names" ? (
         <select
           key="block"
-          ref={idx === usedIndices[0] ? blockMeasureSelectRef : undefined}
+          ref={idx === firstUsedIndex ? blockMeasureSelectRef : undefined}
           className={`bg-input border rounded px-1 h-6 text-[11px] font-mono text-foreground min-w-0 w-full ${
             selectedIsIceWater ? "border-warning/60 bg-warning/10" : "border-border"
           }`}
@@ -677,7 +677,7 @@ export const PanelColorBlockTable = memo(function PanelColorBlockTable({
   }, [
     blockColExpanded,
     blockDisplayMode,
-    displayColorCounts,
+    firstUsedIndex,
     getBlockGroups,
     getBaseColorKey,
     getShownRequiredCount,
@@ -689,7 +689,9 @@ export const PanelColorBlockTable = memo(function PanelColorBlockTable({
     onCopyColorToClipboard,
     onUpdateBlock,
     selectedBlocks,
+    shadeCountsByColorKey,
     showStacks,
+    usedShadesByColorKey,
     visibleColumns,
   ]);
   const usedRows = useMemo(() => usedIndices.map(renderColorRow), [usedIndices, renderColorRow]);
@@ -777,7 +779,6 @@ export const PanelColorBlockTable = memo(function PanelColorBlockTable({
           )}
         </div>
         <div
-          key={`${showIds}-${showNames}-${showOptions}-${columnOrder.join(",")}`}
           className="relative"
           // A column can be dropped anywhere on the table; dropped elsewhere or canceled, it stays where it was.
           onDragOver={event => { if (dragColRef.current) event.preventDefault(); }}
@@ -785,7 +786,6 @@ export const PanelColorBlockTable = memo(function PanelColorBlockTable({
             if (!dragColRef.current) return;
             event.preventDefault();
             if (dragColumnIndicatorRef.current) commitColumnReorder(dragColRef.current, dragColumnIndicatorRef.current);
-            // Reordering remounts the headers, so the dragged one gets no dragend.
             dragColRef.current = null;
             updateDragColumnIndicator(null);
           }}

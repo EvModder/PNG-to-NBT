@@ -1,6 +1,6 @@
 /**
  * Public API:
- * - PackedBlockIcon()
+ * - PackedBlockIcon
  *
  * Callers:
  * - src/components/ColorSwatch.tsx
@@ -8,7 +8,7 @@
  * - src/components/PanelCustomColors.tsx
  * - src/components/PresetFallbackDialog.tsx
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { messages } from "@/lib/messages";
 import { getBlockIconAtlasEntry, renderBlockIconAtlasEntryToCanvas } from "@/lib/blockIconAtlas";
 import type { BlockIconAtlasName } from "@/data/blockIconAtlases";
@@ -25,7 +25,7 @@ type PackedBlockIconProps = {
 // - src/components/PanelColorBlockTable.tsx
 // - src/components/PanelCustomColors.tsx
 // - src/components/PresetFallbackDialog.tsx
-export function PackedBlockIcon({
+export const PackedBlockIcon = memo(function PackedBlockIcon({
   atlasKey,
   atlasName,
   alt,
@@ -36,18 +36,17 @@ export function PackedBlockIcon({
     [atlasName, atlasKey],
   );
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [loadFailed, setLoadFailed] = useState(false);
+  const [failedEntry, setFailedEntry] = useState<typeof atlasEntry>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!atlasEntry || !canvas) return;
 
-    setLoadFailed(false);
     canvas.getContext("2d")?.clearRect(0, 0, canvas.width, canvas.height);
     const abortController = new AbortController();
 
     renderBlockIconAtlasEntryToCanvas(canvas, atlasEntry, abortController.signal).catch(() => {
-      if (!abortController.signal.aborted) setLoadFailed(true);
+      if (!abortController.signal.aborted) setFailedEntry(atlasEntry);
     });
 
     return () => {
@@ -55,7 +54,7 @@ export function PackedBlockIcon({
     };
   }, [atlasEntry]);
 
-  if (!atlasEntry || loadFailed) {
+  if (!atlasEntry || atlasEntry === failedEntry) {
     return (
       <span
         className={`inline-flex items-center justify-center text-[9px] text-muted-foreground ${className ?? ""}`}
@@ -78,4 +77,4 @@ export function PackedBlockIcon({
       style={{ imageRendering: "pixelated" }}
     />
   );
-}
+});
